@@ -39,7 +39,7 @@ function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, n
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const CARD_PAD = 14; // 차트 카드 아래 안쪽 여백
+    const CARD_PAD = 0; // 차트 박스 안쪽 여백 없음 (페이지 좌우 여백만 쓴다)
     // 스크롤과 무관한 위치(스크롤 영역 맨 위 기준)
     const staticTop = (node: HTMLElement, edge: "top" | "bottom") => {
       const sp = scrollParentOf(node);
