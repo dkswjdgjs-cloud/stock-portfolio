@@ -5,20 +5,45 @@ import type { PerfPoint, ProfitBar } from "@/lib/tabletV2Helpers";
 
 // ===== 공통 헬퍼 =====
 
-/** 부모 요소의 실제 폭(px)을 따라가는 훅. 차트를 실제 픽셀로 그려서 글자 크기가 화면에 따라 줄지 않게 한다. */
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(0);
+function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if (oy === "auto" || oy === "scroll") return p;
+  }
+  return null;
+}
+
+/**
+ * 차트 박스의 실제 폭과 높이(px).
+ * 폭은 부모를 따라가고, PC(768px 이상)에서 fill이면 높이를 스크롤 영역 바닥 근처까지 늘린다.
+ */
+function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, number, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<[number, number]>([0, 290]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setW(Math.round(el.getBoundingClientRect().width));
+    const update = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      let h = w < 520 ? 230 : 290;
+      if (fill && window.innerWidth >= 768) {
+        const sp = scrollParentOf(el);
+        const spTop = sp ? sp.getBoundingClientRect().top : 0;
+        const spH = sp ? sp.clientHeight : window.innerHeight;
+        // 스크롤 영역 맨 위 기준 박스 위치 (현재 스크롤과 무관)
+        const top = el.getBoundingClientRect().top - spTop + (sp ? sp.scrollTop : window.scrollY);
+        // 카드 아래 여백 22px + 화면 바닥과의 간격 44px
+        h = Math.max(290, Math.min(900, spH - top - 22 - 44));
+      }
+      setSize((s) => (s[0] === w && s[1] === h ? s : [w, h]));
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
+    window.addEventListener("resize", update);
+    return () => { ro.disconnect(); window.removeEventListener("resize", update); };
+  }, [fill]);
+  return [ref, size[0], size[1]];
 }
 
 function niceStep(range: number, count: number): number {
@@ -56,24 +81,12 @@ export function fmtKShort(v: number): string {
 const won = (v: number) => Math.round(v).toLocaleString("ko-KR") + "원";
 const signedWon = (v: number) => (v > 0 ? "+" : v < 0 ? "-" : "") + Math.round(Math.abs(v)).toLocaleString("ko-KR") + "원";
 
-function smoothPath(pts: [number, number][]): string {
-  if (pts.length < 3) return pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-  const t = 0.18;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
-    d += ` C${(p1[0] + (p2[0] - p0[0]) * t).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) * t).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) * t).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) * t).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
-  }
-  return d;
-}
-
-/** 날짜 라벨(YYYY-MM-DD)들에서 겹치지 않는 X축 눈금 위치를 고른다. */
-function pickXTicks(labels: string[], xOf: (i: number) => number, minGap: number): { i: number; text: string }[] {
+/** 날짜 라벨(YYYY-MM-DD)들에서 겹치지 않는 X축 눈금 위치를 고른다. idx는 원래 인덱스. */
+function pickXTicks(labels: string[], idx: number[], xOf: (i: number) => number, minGap: number): { i: number; text: string }[] {
   const n = labels.length;
   if (n === 0) return [];
   const first = new Date(labels[0]), last = new Date(labels[n - 1]);
   const spanDays = (last.getTime() - first.getTime()) / 86400000;
-  // 기간이 길면 연/월 경계에, 짧으면 고르게 눈금
   const mode: "year" | "month" | "day" = isNaN(spanDays) ? "day" : spanDays > 365 * 2.5 ? "year" : spanDays > 75 ? "month" : "day";
   const fmt = (s: string) =>
     mode === "year" ? s.slice(0, 4) + "년"
@@ -82,24 +95,94 @@ function pickXTicks(labels: string[], xOf: (i: number) => number, minGap: number
 
   let cands: number[];
   if (mode === "day") {
-    const want = Math.max(2, Math.floor((xOf(n - 1) - xOf(0)) / minGap) + 1);
+    const want = Math.max(2, Math.floor(Math.abs(xOf(idx[n - 1]) - xOf(idx[0])) / minGap) + 1);
     const step = Math.max(1, Math.ceil((n - 1) / (want - 1)));
     cands = [];
-    for (let i = 0; i < n; i += step) cands.push(i);
+    for (let k = 0; k < n; k += step) cands.push(k);
   } else {
     const key = (s: string) => (mode === "year" ? s.slice(0, 4) : s.slice(0, 7));
-    cands = labels.map((s, i) => (i > 0 && key(s) !== key(labels[i - 1]) ? i : -1)).filter((i) => i >= 0);
+    cands = labels.map((s, k) => (k > 0 && key(s) !== key(labels[k - 1]) ? k : -1)).filter((k) => k >= 0);
     if (cands.length === 0) cands = [0];
   }
   const out: { i: number; text: string }[] = [];
   let lastX = -Infinity;
-  for (const i of cands) {
-    const x = xOf(i);
+  for (const k of cands) {
+    const x = xOf(idx[k]);
     if (x - lastX < minGap) continue;
-    out.push({ i, text: fmt(labels[i]) });
+    out.push({ i: idx[k], text: fmt(labels[k]) });
     lastX = x;
   }
   return out;
+}
+
+/**
+ * X축 확대/이동 상태. view = [lo, hi] (인덱스 단위, 소수 허용).
+ * - 휠: 커서 위치 기준 확대/축소 (페이지 스크롤 막음)
+ * - 마우스 드래그: 좌우 이동
+ * - 더블클릭: 처음 보기로 되돌리기
+ */
+function useXZoom(
+  boxRef: React.RefObject<HTMLDivElement | null>,
+  n: number, start: number, plot: { left: number; width: number },
+  minSpan: number,
+) {
+  const init = (): [number, number] => [Math.min(Math.max(0, start), Math.max(0, n - 1)), Math.max(0, n - 1)];
+  const [view, setView] = useState<[number, number]>(init);
+  const [dragging, setDragging] = useState(false);
+  const live = useRef({ view, n, plot, minSpan });
+  useEffect(() => { live.current = { view, n, plot, minSpan }; });
+
+  const clamp = (lo: number, hi: number): [number, number] => {
+    const max = Math.max(0, live.current.n - 1);
+    let span = Math.min(max, Math.max(live.current.minSpan, hi - lo));
+    if (max === 0) span = 0;
+    lo = Math.max(0, Math.min(max - span, lo));
+    return [lo, lo + span];
+  };
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const { view: [lo, hi], plot: p } = live.current;
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      if (x < p.left || x > p.left + p.width) return;
+      e.preventDefault();
+      const frac = (x - p.left) / p.width;
+      const pivot = lo + frac * (hi - lo);
+      const f = e.deltaY < 0 ? 0.8 : 1.25;
+      setView(clamp(pivot - (pivot - lo) * f, pivot + (hi - pivot) * f));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [boxRef]);
+
+  const startDrag = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return false;
+    const x0 = e.clientX;
+    const [lo0, hi0] = live.current.view;
+    let moved = false;
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 3) return;
+      if (!moved) { moved = true; setDragging(true); }
+      const d = -(dx / live.current.plot.width) * (hi0 - lo0);
+      setView(clamp(lo0 + d, hi0 + d));
+    };
+    const onUp = () => {
+      setDragging(false);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return true;
+  };
+
+  const reset = () => setView(init());
+  const zoomed = view[0] > init()[0] + 0.01 || view[1] < n - 1 - 0.01;
+  return { view, dragging, startDrag, reset, zoomed };
 }
 
 const TIP_STYLE: CSSProperties = {
@@ -109,57 +192,136 @@ const TIP_STYLE: CSSProperties = {
   fontSize: 12, lineHeight: 1.55, whiteSpace: "nowrap", ...NUM,
 };
 
+const RESET_STYLE: CSSProperties = {
+  position: "absolute", top: 6, right: 14, zIndex: 3, fontSize: 12, fontWeight: 600,
+  color: C.blue, background: C.fill, border: "none", borderRadius: 14, padding: "4px 10px", cursor: "pointer",
+};
+
 const AXIS_FONT = 11;
+const HINT = "휠: 확대/축소 · 드래그: 이동 · 더블클릭: 처음으로";
 
 // ===== 누적 추이 라인 차트 (평가액 / 투자금 / 수익금) =====
+// 스타일: 네이버 증권 선 차트처럼 꺾은선 + 오른쪽 축 + 세로 눈금선 + 최고/최저 표시 + 현재값 라벨
 type SeriesKey = "value" | "invested" | "profit";
+/** 라인 차트 색: 평가액은 글자색(라이트 검정 / 다크 흰색), 수익금은 오렌지 */
+const COL = { value: C.label, invested: "#B0B5BD", profit: "#F08C2E" };
+const GRID_OPACITY = 0.55;
 const SERIES: { key: SeriesKey; label: string; color: string; width: number; dash?: string }[] = [
-  { key: "value", label: "평가액", color: C.blue, width: 2.4 },
-  { key: "invested", label: "투자금", color: C.gray, width: 1.6, dash: "2 4" },
-  { key: "profit", label: "수익금", color: C.green, width: 2 },
+  { key: "value", label: "평가액", color: COL.value, width: 2.6 },
+  { key: "invested", label: "투자금", color: COL.invested, width: 1.6, dash: "3 4" },
+  { key: "profit", label: "수익금", color: COL.profit, width: 2.2 },
 ];
 
-export function PerfLineChart({ points }: { points: PerfPoint[] }) {
-  const [boxRef, W] = useWidth<HTMLDivElement>();
+function linePath(pts: [number, number][]): string {
+  return pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+}
+
+/** 오른쪽 축의 현재값 라벨이 겹치지 않게 위아래로 밀어낸다. */
+function spreadLabels(ys: number[], minGap: number, top: number, bottom: number): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < order.length; k++) order[k].y = Math.max(order[k].y, order[k - 1].y + minGap);
+  const over = order.length ? order[order.length - 1].y - bottom : 0;
+  if (over > 0) order.forEach((o) => (o.y -= over));
+  if (order.length && order[0].y < top) { const d = top - order[0].y; order.forEach((o) => (o.y += d)); }
+  const out: number[] = [];
+  order.forEach((o) => (out[o.i] = o.y));
+  return out;
+}
+
+export function PerfLineChart({
+  points, start = 0, fill = false,
+}: {
+  points: PerfPoint[];
+  /** 처음 보여줄 시작 인덱스 (기간 버튼) */
+  start?: number;
+  /** PC에서 높이를 화면 아래까지 늘리기 */
+  fill?: boolean;
+}) {
+  const [boxRef, W, H] = useChartSize(fill);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hidden, setHidden] = useState<Record<SeriesKey, boolean>>({ value: false, invested: false, profit: false });
   const gid = useId().replace(/:/g, "");
 
-  const H = W && W < 520 ? 230 : 290;
-  const PT = 12, PB = 26, PR = 12;
   const n = points.length;
   const shown = SERIES.filter((s) => !hidden[s.key]);
 
-  // Y축: 보이는 계열에 맞춰 자동 맞춤
-  const vals = points.flatMap((p) => shown.map((s) => p[s.key]));
-  const rawLo = vals.length ? Math.min(...vals) : 0;
-  const rawHi = vals.length ? Math.max(...vals) : 1;
-  const pad = (rawHi - rawLo) * 0.06;
-  // 바닥이 0 근처면 0부터 시작해야 크기 비교가 자연스럽다
-  const lo = rawLo >= 0 && rawLo < (rawHi - rawLo) * 0.5 ? 0 : rawLo - pad;
-  const { min: yMin, max: yMax, ticks } = niceScale(lo, rawHi + pad, W < 520 ? 4 : 5);
-  const PL = Math.max(...ticks.map((t) => fmtKShort(t).length)) * 6.6 + 12;
+  const PT = 30, PB = 26, PL = 6, PR = 78;
+  const plot = { left: PL, width: Math.max(1, W - PL - PR) };
+  const plotH = H - PT - PB;
+  const { view, dragging, startDrag, reset, zoomed } = useXZoom(boxRef, n, start, plot, Math.min(5, Math.max(0, n - 1)));
+  const [lo, hi] = view;
+  const i0 = Math.max(0, Math.floor(lo)), i1 = Math.min(n - 1, Math.ceil(hi));
+  const vis = points.slice(i0, i1 + 1);
 
-  const sx = (i: number) => (n <= 1 ? (PL + W - PR) / 2 : PL + (i / (n - 1)) * (W - PL - PR));
-  const sy = (v: number) => H - PB - ((v - yMin) / (yMax - yMin || 1)) * (H - PB - PT);
+  const sx = (i: number) => (hi - lo <= 0 ? PL + plot.width / 2 : PL + ((i - lo) / (hi - lo)) * plot.width);
 
-  const xTicks = W ? pickXTicks(points.map((p) => p.label), sx, W < 520 ? 56 : 72) : [];
+  // Y축: 보이는 구간·계열에 맞춰 자동 맞춤
+  const vals = vis.flatMap((p) => shown.map((s) => p[s.key]));
+  const rLo = vals.length ? Math.min(...vals) : 0;
+  const rHi = vals.length ? Math.max(...vals) : 1;
+  const pad = (rHi - rLo) * 0.06;
+  const yLo = rLo >= 0 && rLo < (rHi - rLo) * 0.5 ? 0 : rLo - pad;
+  const ty = niceScale(yLo, rHi + pad, H > 400 ? 6 : W < 520 ? 4 : 5);
+  const sy = (v: number) => PT + plotH - ((v - ty.min) / (ty.max - ty.min || 1)) * plotH;
 
-  const onPointer = (e: RPointerEvent<SVGSVGElement>) => {
-    if (!n) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - r.left - PL) / (W - PL - PR)));
-    setHoverIdx(n <= 1 ? 0 : Math.round(frac * (n - 1)));
+  const idxs = vis.map((_, k) => i0 + k);
+  const xTicks = W ? pickXTicks(vis.map((p) => p.label), idxs, sx, W < 520 ? 56 : 80) : [];
+
+  // 화면 밖 한 점씩 더 그려서 가장자리가 끊기지 않게
+  const d0 = Math.max(0, i0 - 1), d1 = Math.min(n - 1, i1 + 1);
+  const pathOf = (k: SeriesKey) => {
+    const pts: [number, number][] = [];
+    for (let i = d0; i <= d1; i++) pts.push([sx(i), sy(points[i][k])]);
+    return linePath(pts);
   };
 
-  const hp = hoverIdx !== null ? points[hoverIdx] : null;
+  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    if (!n || dragging) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left - PL) / plot.width));
+    setHoverIdx(Math.max(0, Math.min(n - 1, Math.round(lo + frac * (hi - lo)))));
+  };
+
+  const hp = hoverIdx !== null && !dragging ? points[hoverIdx] : null;
   const prev = hoverIdx ? points[hoverIdx - 1] : null;
   const hx = hoverIdx !== null ? sx(hoverIdx) : 0;
   const tipLeft = hx > W * 0.55;
+  const last = n ? points[n - 1] : null;
+
+  // 보이는 구간의 평가액 최고/최저 (현재값 대비 %)
+  const hiLo = (() => {
+    if (!last || hidden.value || vis.length < 2) return null;
+    let iMax = i0, iMin = i0;
+    for (let i = i0; i <= i1; i++) {
+      if (points[i].value > points[iMax].value) iMax = i;
+      if (points[i].value < points[iMin].value) iMin = i;
+    }
+    const pct = (base: number) => (base ? ((last.value - base) / base) * 100 : 0);
+    return { iMax, iMin, maxPct: pct(points[iMax].value), minPct: pct(points[iMin].value) };
+  })();
+  const fmtPct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+
+  // 오른쪽 축의 현재값 라벨
+  const pillVals = last ? shown.map((s) => ({ s, v: last[s.key] })) : [];
+  const pillYs = spreadLabels(pillVals.map((p) => sy(p.v)), 20, PT, PT + plotH);
+
+  const hiLoLabel = (i: number, text: string, above: boolean) => {
+    const x = sx(i), y = sy(points[i].value);
+    if (x < PL - 1 || x > W - PR + 1) return null;
+    const w = text.length * 6.4 + 8;
+    const anchorX = Math.max(PL + w / 2, Math.min(W - PR - w / 2, x));
+    const ty2 = above ? y - 12 : y + 20;
+    return (
+      <g pointerEvents="none">
+        <path d={above ? `M${x - 4},${y - 8} L${x + 4},${y - 8} L${x},${y - 3} Z` : `M${x - 4},${y + 8} L${x + 4},${y + 8} L${x},${y + 3} Z`} fill={C.label} />
+        <text x={anchorX} y={ty2} fontSize={12} fill={C.label} textAnchor="middle" style={NUM}>{text}</text>
+      </g>
+    );
+  };
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 6, flexWrap: "wrap", alignItems: "center" }}>
         {SERIES.map((s) => {
           const off = hidden[s.key];
           return (
@@ -177,52 +339,85 @@ export function PerfLineChart({ points }: { points: PerfPoint[] }) {
           );
         })}
       </div>
-      <div ref={boxRef} style={{ position: "relative", width: "100%", height: H }}>
+      <div ref={boxRef} style={{ position: "relative", width: "100%", height: H }} title={HINT}>
+        {zoomed && <button type="button" style={{ ...RESET_STYLE, right: PR + 6 }} onClick={reset}>전체 보기</button>}
         {W > 0 && (
-          <svg width={W} height={H} style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: "crosshair" }}
-            onPointerMove={onPointer}
-            onPointerDown={onPointer}
-            onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}>
+          <svg width={W} height={H}
+            style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: dragging ? "grabbing" : "crosshair" }}
+            onPointerMove={onPointerMove}
+            onPointerDown={(e) => { if (startDrag(e)) setHoverIdx(null); else onPointerMove(e); }}
+            onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
+            onDoubleClick={reset}>
             <defs>
               <linearGradient id={`${gid}-v`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={C.blue} stopOpacity="0.16" />
-                <stop offset="100%" stopColor={C.blue} stopOpacity="0" />
+                <stop offset="0%" stopColor={COL.value} stopOpacity="0.12" />
+                <stop offset="100%" stopColor={COL.value} stopOpacity="0" />
               </linearGradient>
+              <clipPath id={`${gid}-c`}><rect x={PL} y={PT - 4} width={plot.width} height={plotH + 8} /></clipPath>
             </defs>
 
-            {ticks.map((v) => {
+            {/* 세로 눈금선 + X축 라벨 */}
+            {xTicks.map(({ i, text }) => (
+              <g key={i}>
+                <line x1={sx(i)} x2={sx(i)} y1={PT} y2={PT + plotH} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
+                <text x={sx(i)} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
+                  textAnchor={sx(i) < PL + 20 ? "start" : sx(i) > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
+              </g>
+            ))}
+            {/* 가로 눈금선 + 오른쪽 Y축 라벨 (현재값 라벨과 겹치면 숨김) */}
+            {ty.ticks.map((v) => {
               const y = sy(v);
+              if (y < PT - 0.5 || y > PT + plotH + 0.5) return null;
               return (
                 <g key={v}>
-                  <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth={v === 0 ? 1.2 : 1} />
-                  <text x={PL - 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="end" style={NUM}>{fmtKShort(v)}</text>
+                  <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth={v === 0 ? 1.2 : 1} opacity={v === 0 ? 1 : GRID_OPACITY} />
+                  <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
+                  {!pillYs.some((py) => Math.abs(py - y) < 14) && (
+                    <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
+                  )}
                 </g>
               );
             })}
-            {xTicks.map(({ i, text }) => (
-              <text key={i} x={sx(i)} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
-                textAnchor={sx(i) < PL + 20 ? "start" : sx(i) > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
-            ))}
+            {/* 오른쪽 축선 / 아래 축선 */}
+            <line x1={W - PR} x2={W - PR} y1={PT} y2={PT + plotH} stroke={C.sep} strokeWidth="1" />
+            <line x1={PL} x2={W - PR} y1={PT + plotH} y2={PT + plotH} stroke={C.sep} strokeWidth="1" />
 
-            {!hidden.value && n > 1 && (
-              <path d={`${smoothPath(points.map((p, i) => [sx(i), sy(p.value)]))} L${sx(n - 1).toFixed(1)},${H - PB} L${sx(0).toFixed(1)},${H - PB} Z`}
-                fill={`url(#${gid}-v)`} />
-            )}
-            {shown.map((s) => (
-              <path key={s.key} d={smoothPath(points.map((p, i) => [sx(i), sy(p[s.key])]))} fill="none"
-                stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash || "none"}
-                strokeLinejoin="round" strokeLinecap="round" />
-            ))}
-            {n > 0 && shown.filter((s) => !s.dash).map((s) => (
-              <g key={s.key}>
-                <circle cx={sx(n - 1)} cy={sy(points[n - 1][s.key])} r="7" fill={s.color} opacity="0.16" />
-                <circle cx={sx(n - 1)} cy={sy(points[n - 1][s.key])} r="3.4" fill={s.color} stroke={C.card} strokeWidth="1.5" />
+            {n > 1 && (
+              <g clipPath={`url(#${gid}-c)`}>
+                {!hidden.value && (
+                  <path d={`${pathOf("value")} L${sx(d1).toFixed(1)},${PT + plotH} L${sx(d0).toFixed(1)},${PT + plotH} Z`} fill={`url(#${gid}-v)`} />
+                )}
+                {[...shown].reverse().map((s) => (
+                  <path key={s.key} d={pathOf(s.key)} fill="none" stroke={s.color} strokeWidth={s.width}
+                    strokeDasharray={s.dash || "none"} strokeLinejoin="round" strokeLinecap="round" />
+                ))}
               </g>
-            ))}
+            )}
 
-            {hp && (
+            {/* 최고 / 최저 */}
+            {hiLo && hiLoLabel(hiLo.iMax, `최고 ${won(points[hiLo.iMax].value)} (${fmtPct(hiLo.maxPct)})`, true)}
+            {hiLo && hiLo.iMin !== hiLo.iMax && hiLoLabel(hiLo.iMin, `최저 ${won(points[hiLo.iMin].value)} (${fmtPct(hiLo.minPct)})`, false)}
+
+            {/* 현재값 라벨 (오른쪽 축) */}
+            {pillVals.map(({ s, v }, k) => {
+              const ly = pillYs[k];
+              const ay = sy(v);
+              return (
+                <g key={s.key}>
+                  {i1 === n - 1 && Math.abs(ay - ly) > 1 && (
+                    <line x1={W - PR} x2={W - PR + 4} y1={ay} y2={ly} stroke={s.color} strokeWidth="1" />
+                  )}
+                  <path d={`M${W - PR},${ly} L${W - PR + 6},${ly - 9} L${W - 2},${ly - 9} L${W - 2},${ly + 9} L${W - PR + 6},${ly + 9} Z`} fill={s.color} />
+                  <text x={W - PR + 8 + (PR - 10) / 2 - 2} y={ly + 4} fontSize={11.5} fontWeight={700} fill={s.key === "value" ? C.card : "#fff"} textAnchor="middle" style={NUM}>
+                    {fmtKShort(v)}
+                  </text>
+                </g>
+              );
+            })}
+
+            {hp && hoverIdx !== null && (
               <g pointerEvents="none">
-                <line x1={hx} x2={hx} y1={PT} y2={H - PB} stroke={C.sec} strokeWidth="1" strokeDasharray="3 3" />
+                <line x1={hx} x2={hx} y1={PT} y2={PT + plotH} stroke={C.sec} strokeWidth="1" strokeDasharray="3 3" />
                 {shown.map((s) => (
                   <circle key={s.key} cx={hx} cy={sy(hp[s.key])} r="4" fill={s.color} stroke={C.card} strokeWidth="1.5" />
                 ))}
@@ -231,9 +426,9 @@ export function PerfLineChart({ points }: { points: PerfPoint[] }) {
           </svg>
         )}
         {hp && (
-          <div style={{ ...TIP_STYLE, ...(tipLeft ? { right: W - hx + 12 } : { left: hx + 12 }) }}>
+          <div style={{ ...TIP_STYLE, top: PT + 4, ...(tipLeft ? { right: W - hx + 12 } : { left: hx + 12 }) }}>
             <div style={{ fontWeight: 700, color: C.label, marginBottom: 2 }}>{hp.label}</div>
-            <div style={{ color: C.blue }}>평가액 <b>{won(hp.value)}</b>
+            <div style={{ color: COL.value }}>평가액 <b>{won(hp.value)}</b>
               {prev && <span style={{ color: hp.value - prev.value >= 0 ? C.red : C.blue, marginLeft: 6 }}>({signedWon(hp.value - prev.value)})</span>}
             </div>
             <div style={{ color: C.sec }}>투자금 {won(hp.invested)}</div>
@@ -249,82 +444,105 @@ export function PerfLineChart({ points }: { points: PerfPoint[] }) {
 }
 
 // ===== 기간별 수익금 막대 차트 =====
-export function ProfitBarChart({ bars }: { bars: ProfitBar[] }) {
-  const [boxRef, W] = useWidth<HTMLDivElement>();
+export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: ProfitBar[]; start?: number; fill?: boolean }) {
+  const [boxRef, W, H] = useChartSize(fill);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const H = W && W < 520 ? 230 : 290;
-  const PT = 12, PB = 26, PR = 12;
+  const PT = 12, PB = 26, PR = 70, PL = 6;
   const n = bars.length;
-
-  const vals = bars.map((b) => b.value);
-  const { min: yMin, max: yMax, ticks } = niceScale(Math.min(0, ...vals), Math.max(0, ...vals), W < 520 ? 4 : 5);
-  const PL = Math.max(...ticks.map((t) => fmtKShort(t).length)) * 6.6 + 12;
-
-  const slot = n ? (W - PL - PR) / n : 0;
+  const plot = { left: PL, width: Math.max(1, W - PL - PR) };
+  // 막대는 슬롯 단위: view [lo, hi]는 보이는 첫/마지막 막대 인덱스
+  const { view, dragging, startDrag, reset, zoomed } = useXZoom(boxRef, n, start, plot, Math.min(4, Math.max(0, n - 1)));
+  const [lo, hi] = view;
+  const count = hi - lo + 1;
+  const slot = plot.width / count;
   const barW = Math.max(1, Math.min(40, slot * 0.68));
-  const cx = (i: number) => PL + slot * (i + 0.5);
+  const cx = (i: number) => PL + slot * (i - lo + 0.5);
+  const i0 = Math.max(0, Math.floor(lo)), i1 = Math.min(n - 1, Math.ceil(hi));
+  const vis = bars.slice(i0, i1 + 1);
+
+  const vals = vis.map((b) => b.value);
+  const { min: yMin, max: yMax, ticks } = niceScale(Math.min(0, ...vals), Math.max(0, ...vals), H > 400 ? 6 : W < 520 ? 4 : 5);
   const sy = (v: number) => H - PB - ((v - yMin) / (yMax - yMin || 1)) * (H - PB - PT);
 
-  // 라벨: full(YYYY-MM-DD)이 있으면 날짜 눈금 규칙, 아니면 막대 라벨 그대로
+  const idxs = vis.map((_, k) => i0 + k);
   const isDaily = n > 0 && (bars[0].full ?? "").length >= 10;
   const xTicks = !W ? [] : isDaily
-    ? pickXTicks(bars.map((b) => b.full ?? ""), cx, W < 520 ? 56 : 72)
+    ? pickXTicks(vis.map((b) => b.full ?? ""), idxs, cx, W < 520 ? 56 : 72)
     : (() => {
         const out: { i: number; text: string }[] = [];
         let lastX = -Infinity;
-        bars.forEach((b, i) => {
+        idxs.forEach((i) => {
           if (cx(i) - lastX < 40) return;
-          out.push({ i, text: b.label });
+          out.push({ i, text: bars[i].label });
           lastX = cx(i);
         });
         return out;
       })();
 
-  const onPointer = (e: RPointerEvent<SVGSVGElement>) => {
-    if (!n) return;
+  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    if (!n || dragging) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const i = Math.floor((e.clientX - r.left - PL) / slot);
-    setHoverIdx(Math.max(0, Math.min(n - 1, i)));
+    const i = Math.floor(lo + (e.clientX - r.left - PL) / slot);
+    setHoverIdx(Math.max(i0, Math.min(i1, i)));
   };
 
-  const hb = hoverIdx !== null ? bars[hoverIdx] : null;
+  const hb = hoverIdx !== null && !dragging ? bars[hoverIdx] : null;
   const hx = hoverIdx !== null ? cx(hoverIdx) : 0;
   const tipLeft = hx > W * 0.55;
   const y0 = sy(0);
+  const cid = useId().replace(/:/g, "");
 
   return (
-    <div ref={boxRef} style={{ position: "relative", width: "100%", height: H }}>
+    <div ref={boxRef} style={{ position: "relative", width: "100%", height: H }} title={HINT}>
+      {zoomed && <button type="button" style={{ ...RESET_STYLE, right: PR + 6 }} onClick={reset}>전체 보기</button>}
       {W > 0 && (
-        <svg width={W} height={H} style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: "crosshair" }}
-          onPointerMove={onPointer}
-          onPointerDown={onPointer}
-          onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}>
+        <svg width={W} height={H}
+          style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: dragging ? "grabbing" : "crosshair" }}
+          onPointerMove={onPointerMove}
+          onPointerDown={(e) => { if (startDrag(e)) setHoverIdx(null); else onPointerMove(e); }}
+          onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
+          onDoubleClick={reset}>
+          <defs>
+            <clipPath id={cid}><rect x={PL} y={PT} width={plot.width} height={H - PT - PB} /></clipPath>
+          </defs>
           {ticks.map((v) => {
             const y = sy(v);
             return (
               <g key={v}>
-                <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth="1" />
-                <text x={PL - 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="end" style={NUM}>{fmtKShort(v)}</text>
+                <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
+                <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
+                <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
               </g>
             );
           })}
-          {hb && <rect x={hx - slot / 2} y={PT} width={slot} height={H - PB - PT} fill={C.fill} />}
-          {bars.map((b, i) => {
-            const yv = sy(b.value);
-            const top = Math.min(yv, y0);
-            const h = Math.max(1, Math.abs(y0 - yv));
+          <g clipPath={`url(#${cid})`}>
+            {hb && <rect x={hx - slot / 2} y={PT} width={slot} height={H - PB - PT} fill={C.fill} />}
+            {idxs.map((i) => {
+              const b = bars[i];
+              const yv = sy(b.value);
+              const top = Math.min(yv, y0);
+              const h = Math.max(1, Math.abs(y0 - yv));
+              return (
+                <rect key={i} x={cx(i) - barW / 2} y={top} width={barW} height={h}
+                  rx={Math.min(4, barW / 3)} fill={b.value >= 0 ? C.red : C.blue}
+                  opacity={hoverIdx === null || hoverIdx === i ? 0.85 : 0.45} />
+              );
+            })}
+          </g>
+          <line x1={PL} x2={W - PR} y1={y0} y2={y0} stroke={C.sec} strokeWidth="1" />
+          <line x1={W - PR} x2={W - PR} y1={PT} y2={H - PB} stroke={C.sep} strokeWidth="1" />
+          {xTicks.map(({ i, text }) => {
+            const x = cx(i);
+            if (x < PL || x > W - PR) return null;
             return (
-              <rect key={i} x={cx(i) - barW / 2} y={top} width={barW} height={h}
-                rx={Math.min(4, barW / 3)} fill={b.value >= 0 ? C.red : C.blue}
-                opacity={hoverIdx === null || hoverIdx === i ? 0.85 : 0.45} />
+              <g key={i}>
+              <line x1={x} x2={x} y1={PT} y2={H - PB} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
+              <text x={x} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
+                textAnchor={x < PL + 20 ? "start" : x > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
+              </g>
             );
           })}
-          <line x1={PL} x2={W - PR} y1={y0} y2={y0} stroke={C.sec} strokeWidth="1" />
-          {xTicks.map(({ i, text }) => (
-            <text key={i} x={cx(i)} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
-              textAnchor={cx(i) < PL + 20 ? "start" : cx(i) > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
-          ))}
         </svg>
       )}
       {hb && (
