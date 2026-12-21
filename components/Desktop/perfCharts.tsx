@@ -203,10 +203,13 @@ const HINT = "휠: 확대/축소 · 드래그: 이동 · 더블클릭: 처음으
 // ===== 누적 추이 라인 차트 (평가액 / 투자금 / 수익금) =====
 // 스타일: 네이버 증권 선 차트처럼 꺾은선 + 오른쪽 축 + 세로 눈금선 + 최고/최저 표시 + 현재값 라벨
 type SeriesKey = "value" | "invested" | "profit";
+/** 라인 차트 색: 평가액은 글자색(라이트 검정 / 다크 흰색), 수익금은 오렌지 */
+const COL = { value: C.label, invested: "#B0B5BD", profit: "#F08C2E" };
+const GRID_OPACITY = 0.55;
 const SERIES: { key: SeriesKey; label: string; color: string; width: number; dash?: string }[] = [
-  { key: "value", label: "평가액", color: C.blue, width: 2.6 },
-  { key: "invested", label: "투자금", color: C.gray, width: 1.6, dash: "3 4" },
-  { key: "profit", label: "수익금", color: C.green, width: 2.2 },
+  { key: "value", label: "평가액", color: COL.value, width: 2.6 },
+  { key: "invested", label: "투자금", color: COL.invested, width: 1.6, dash: "3 4" },
+  { key: "profit", label: "수익금", color: COL.profit, width: 2.2 },
 ];
 
 function linePath(pts: [number, number][]): string {
@@ -347,8 +350,8 @@ export function PerfLineChart({
             onDoubleClick={reset}>
             <defs>
               <linearGradient id={`${gid}-v`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={C.blue} stopOpacity="0.10" />
-                <stop offset="100%" stopColor={C.blue} stopOpacity="0" />
+                <stop offset="0%" stopColor={COL.value} stopOpacity="0.12" />
+                <stop offset="100%" stopColor={COL.value} stopOpacity="0" />
               </linearGradient>
               <clipPath id={`${gid}-c`}><rect x={PL} y={PT - 4} width={plot.width} height={plotH + 8} /></clipPath>
             </defs>
@@ -356,7 +359,7 @@ export function PerfLineChart({
             {/* 세로 눈금선 + X축 라벨 */}
             {xTicks.map(({ i, text }) => (
               <g key={i}>
-                <line x1={sx(i)} x2={sx(i)} y1={PT} y2={PT + plotH} stroke={C.sep} strokeWidth="1" />
+                <line x1={sx(i)} x2={sx(i)} y1={PT} y2={PT + plotH} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
                 <text x={sx(i)} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
                   textAnchor={sx(i) < PL + 20 ? "start" : sx(i) > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
               </g>
@@ -367,7 +370,7 @@ export function PerfLineChart({
               if (y < PT - 0.5 || y > PT + plotH + 0.5) return null;
               return (
                 <g key={v}>
-                  <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth={v === 0 ? 1.2 : 1} />
+                  <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth={v === 0 ? 1.2 : 1} opacity={v === 0 ? 1 : GRID_OPACITY} />
                   <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
                   {!pillYs.some((py) => Math.abs(py - y) < 14) && (
                     <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
@@ -405,7 +408,7 @@ export function PerfLineChart({
                     <line x1={W - PR} x2={W - PR + 4} y1={ay} y2={ly} stroke={s.color} strokeWidth="1" />
                   )}
                   <path d={`M${W - PR},${ly} L${W - PR + 6},${ly - 9} L${W - 2},${ly - 9} L${W - 2},${ly + 9} L${W - PR + 6},${ly + 9} Z`} fill={s.color} />
-                  <text x={W - PR + 8 + (PR - 10) / 2 - 2} y={ly + 4} fontSize={11.5} fontWeight={700} fill="#fff" textAnchor="middle" style={NUM}>
+                  <text x={W - PR + 8 + (PR - 10) / 2 - 2} y={ly + 4} fontSize={11.5} fontWeight={700} fill={s.key === "value" ? C.card : "#fff"} textAnchor="middle" style={NUM}>
                     {fmtKShort(v)}
                   </text>
                 </g>
@@ -425,7 +428,7 @@ export function PerfLineChart({
         {hp && (
           <div style={{ ...TIP_STYLE, top: PT + 4, ...(tipLeft ? { right: W - hx + 12 } : { left: hx + 12 }) }}>
             <div style={{ fontWeight: 700, color: C.label, marginBottom: 2 }}>{hp.label}</div>
-            <div style={{ color: C.blue }}>평가액 <b>{won(hp.value)}</b>
+            <div style={{ color: COL.value }}>평가액 <b>{won(hp.value)}</b>
               {prev && <span style={{ color: hp.value - prev.value >= 0 ? C.red : C.blue, marginLeft: 6 }}>({signedWon(hp.value - prev.value)})</span>}
             </div>
             <div style={{ color: C.sec }}>투자금 {won(hp.invested)}</div>
@@ -507,7 +510,7 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
             const y = sy(v);
             return (
               <g key={v}>
-                <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth="1" />
+                <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
                 <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
                 <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
               </g>
@@ -534,7 +537,7 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
             if (x < PL || x > W - PR) return null;
             return (
               <g key={i}>
-              <line x1={x} x2={x} y1={PT} y2={H - PB} stroke={C.sep} strokeWidth="1" />
+              <line x1={x} x2={x} y1={PT} y2={H - PB} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
               <text x={x} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
                 textAnchor={x < PL + 20 ? "start" : x > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
               </g>
