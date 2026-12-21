@@ -15,7 +15,8 @@ function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
 
 /**
  * 차트 박스의 실제 폭과 높이(px).
- * 폭은 부모를 따라가고, PC(768px 이상)에서 fill이면 높이를 스크롤 영역 바닥 근처까지 늘린다.
+ * 폭은 부모를 따라가고, PC(768px 이상)에서 fill이면 차트 카드 아래 끝을
+ * 왼쪽 사이드바 종목 목록(현금성 자산 칸) 아래 끝에 맞춘다. 목록이 없으면 화면 바닥 근처까지.
  */
 function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, number, number] {
   const ref = useRef<HTMLDivElement>(null);
@@ -23,23 +24,36 @@ function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, n
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const CARD_PAD = 22; // 차트 카드 아래 안쪽 여백
+    // 스크롤과 무관한 위치(스크롤 영역 맨 위 기준)
+    const staticTop = (node: HTMLElement, edge: "top" | "bottom") => {
+      const sp = scrollParentOf(node);
+      return node.getBoundingClientRect()[edge] + (sp ? sp.scrollTop : window.scrollY);
+    };
     const update = () => {
       const w = Math.round(el.getBoundingClientRect().width);
       let h = w < 520 ? 230 : 290;
       if (fill && window.innerWidth >= 768) {
-        const sp = scrollParentOf(el);
-        const spTop = sp ? sp.getBoundingClientRect().top : 0;
-        const spH = sp ? sp.clientHeight : window.innerHeight;
-        // 스크롤 영역 맨 위 기준 박스 위치 (현재 스크롤과 무관)
-        const top = el.getBoundingClientRect().top - spTop + (sp ? sp.scrollTop : window.scrollY);
-        // 카드 아래 여백 22px + 화면 바닥과의 간격 44px
-        h = Math.max(290, Math.min(900, spH - top - 22 - 44));
+        const list = document.querySelector<HTMLElement>("[data-glow-list]");
+        const top = staticTop(el, "top");
+        if (list && list.offsetParent) {
+          h = staticTop(list, "bottom") - top - CARD_PAD;
+        } else {
+          const sp = scrollParentOf(el);
+          const spH = sp ? sp.clientHeight : window.innerHeight;
+          const spTop = sp ? sp.getBoundingClientRect().top : 0;
+          h = spH + spTop - top - CARD_PAD - 44;
+        }
+        h = Math.round(Math.max(290, Math.min(1400, h)));
       }
       setSize((s) => (s[0] === w && s[1] === h ? s : [w, h]));
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
+    // 사이드바 목록이 데이터 로딩 등으로 길이가 바뀌면 다시 맞춘다
+    const list = document.querySelector<HTMLElement>("[data-glow-list]");
+    if (list) ro.observe(list);
     window.addEventListener("resize", update);
     return () => { ro.disconnect(); window.removeEventListener("resize", update); };
   }, [fill]);

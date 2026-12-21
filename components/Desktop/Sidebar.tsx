@@ -221,7 +221,7 @@ export default function Sidebar({
           </div>
         )}
 
-        <div style={{ background: C.card, borderRadius: 10, overflow: "hidden" }}>
+        <div data-glow-list style={{ background: C.card, borderRadius: 10, overflow: "hidden" }}>
           {listBody}
         </div>
 
