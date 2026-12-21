@@ -134,7 +134,7 @@ export default function PerfPage({
           )}
         </div>
       </div>
-      <div data-card style={{ background: C.card, borderRadius: 16, padding: 22, marginBottom: 26, minHeight: 280 }}>
+      <div data-card style={{ background: C.card, borderRadius: 16, padding: "16px 14px 14px", marginBottom: 26, minHeight: 280 }}>
         {isEmpty ? (
           <div style={{ height: 280, display: "grid", placeItems: "center", color: C.sec, fontSize: 14 }}>
             성과 추이 데이터가 아직 없습니다.
