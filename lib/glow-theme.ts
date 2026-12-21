@@ -14,11 +14,19 @@ export const C = {
   green: "var(--glow-green)",
   gray: "var(--glow-gray)",
   orange: "var(--glow-orange)",
+  box: "var(--glow-box)",
+  line: "var(--glow-line)",
+  accent: "var(--glow-accent)",
+  accentBg: "var(--glow-accent-bg)",
+  chipOn: "var(--glow-chip-on)",
+  chipOnText: "var(--glow-chip-on-text)",
 };
 
-export const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", Pretendard, system-ui, sans-serif';
+// 네이버 증권과 비슷한 Pretendard (app/layout.tsx에서 불러옴)
+export const FONT = '"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
 export const NUM: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 export const IOS_EASE = "cubic-bezier(.32,.72,.25,1)";
-export const CHART_PALETTE = ["#5856D6", "#30B0C7", "#007AFF", "#AF52DE", "#00C7BE", "#34C759", "#5AC8FA", "#FFCC00"];
-export const SECTOR_COLOR: Record<string, string> = { "반도체": "#5856D6", "채권혼합": "#30B0C7", "지수": "#AF52DE", "2차전지": "#00C7BE", "IT": "#007AFF", "현금": "#34C759" };
-export const COUNTRY_COLOR: Record<string, string> = { "한국": "#007AFF", "미국": "#AF52DE", "현금": "#34C759" };
+// 투자 비중 막대·도넛 색 (네이버 증권 투자 비중 막대와 비슷한 톤)
+export const CHART_PALETTE = ["#4CC96A", "#5B8DEF", "#E8C14D", "#8650E6", "#E06B4C", "#45C2B6", "#F08FB0", "#8C9AAE"];
+export const SECTOR_COLOR: Record<string, string> = { "반도체": "#5B8DEF", "채권혼합": "#E8C14D", "지수": "#8650E6", "2차전지": "#45C2B6", "IT": "#E06B4C", "현금": "#4CC96A" };
+export const COUNTRY_COLOR: Record<string, string> = { "한국": "#5B8DEF", "미국": "#8650E6", "현금": "#4CC96A" };

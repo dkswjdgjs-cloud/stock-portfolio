@@ -1,12 +1,11 @@
 ﻿"use client";
 import { useMemo, useState } from "react";
-import { C, COUNTRY_COLOR, NUM, SECTOR_COLOR } from "@/lib/glow-theme";
+import { C, CHART_PALETTE, COUNTRY_COLOR, NUM, SECTOR_COLOR } from "@/lib/glow-theme";
 import {
-  fmtW,
   type AcctPerf, type PortfolioView, type TradeRow,
 } from "@/lib/tabletV2Helpers";
-import { AcctBar, Donut, type DonutItem } from "./charts";
-import { Segment } from "./ui";
+import { Donut, type DonutItem } from "./charts";
+import { Chips } from "./ui";
 
 const ACCOUNTS = ['ISA', 'IRP', '연금저축', 'DC형 연금', '일반직투1', '일반직투2'];
 
@@ -22,6 +21,10 @@ const INIT_INCOME = () => ({
   income_date: new Date().toISOString().split('T')[0],
   account: 'ISA', income_type: '배당금', amount: '', ticker: '', stock_name: '', memo: '',
 });
+
+const fmtWon = (n: number) => Math.round(n).toLocaleString("ko-KR") + "원";
+const TH: React.CSSProperties = { fontSize: 12.5, fontWeight: 600, color: C.ter, textAlign: "right", padding: "9px 0", borderBottom: `1px solid ${C.line}`, whiteSpace: "nowrap" };
+const TD: React.CSSProperties = { ...NUM, fontSize: 14.5, fontWeight: 600, textAlign: "right", padding: "10px 0 10px 8px", whiteSpace: "nowrap" };
 
 const LBL: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: C.sec, marginBottom: 5, display: 'block' };
 const INP: React.CSSProperties = {
@@ -167,11 +170,10 @@ export default function AssetPage({
     setShowAddForm(true);
   };
 
-  const PIE_COLORS = ["#6366f1","#22d3ee","#3b82f6","#a78bfa","#2dd4bf","#818cf8","#67e8f9","#c4b5fd"];
   const pieItems: DonutItem[] = useMemo(() => {
     if (pieMode === "종목별") {
       return [
-        ...view.rows.map((r, i) => ({ key: r.stock.id, label: r.stock.name, value: r.h.value, color: PIE_COLORS[i % PIE_COLORS.length] })),
+        ...view.rows.map((r, i) => ({ key: r.stock.id, label: r.stock.name, value: r.h.value, color: CHART_PALETTE[i % CHART_PALETTE.length] })),
         ...(view.cash ? [{ key: "CASH", label: "현금성 자산", value: view.cash, color: C.green }] : []),
       ];
     }
@@ -198,71 +200,109 @@ export default function AssetPage({
   return (
     <>
       <main data-m="pad" style={{ height: "100%", overflowY: "auto", padding: "20px 28px 40px", boxSizing: "border-box" }}>
-        <h1 style={{ margin: 0, fontSize: 34, fontWeight: 700, letterSpacing: "-0.026em", marginBottom: 10 }}>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 14 }}>
           자산배분{acctSel !== "전체" ? ` · ${acctSel}` : ""}
         </h1>
 
-        <div data-m="stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, alignItems: "start" }}>
-          {/* 왼쪽: 자산 배분 */}
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>자산 배분</h2>
-              <Segment compact items={["종목별", "섹터별", "국가별"]} value={pieMode} onChange={(m) => { setPieMode(m); setPieActive(null); }} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+          {/* 자산 배분: 도넛 + 표 */}
+          <section>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>자산 배분</h2>
+              <Chips items={["종목별", "섹터별", "국가별"]} value={pieMode} onChange={(m) => { setPieMode(m); setPieActive(null); }} />
             </div>
-            <div data-m="autoh" style={{ background: C.card, borderRadius: 16, padding: 22, height: 385, boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
-              <div data-m="col" style={{ display: "flex", gap: 40, flex: 1, minHeight: 0 }}>
-                <div data-m="donut" style={{ position: "relative", width: 300, height: 300, flexShrink: 0, alignSelf: "flex-start" }}>
-                  <Donut items={pieItems} active={pieActive} size={300}
+            <div style={{ background: C.box, borderRadius: 18, padding: 8 }}>
+              <div data-m="col" style={{ background: C.card, borderRadius: 14, padding: "20px 22px", display: "flex", gap: 32, alignItems: "center" }}>
+                <div data-m="donut" style={{ position: "relative", width: 240, height: 240, flexShrink: 0 }}>
+                  <Donut items={pieItems} active={pieActive} size={240}
                     onPick={(key) => setPieActive((p) => (p === key ? null : key))} />
                   <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", textAlign: "center", pointerEvents: "none" }}>
-                    <div style={{ maxWidth: 140 }}>
-                      <p style={{ margin: 0, fontSize: 13, color: C.sec, letterSpacing: "0.05em", lineHeight: 1.3 }}>
-                        {pieActive ? pieItems.find((it) => it.key === pieActive)?.label : "MARKET VALUE"}
+                    <div style={{ maxWidth: 130 }}>
+                      <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: C.ter, lineHeight: 1.3 }}>
+                        {pieActive ? pieItems.find((it) => it.key === pieActive)?.label : "총 평가금액"}
                       </p>
-                      <p style={{ ...NUM, margin: "2px 0 0", fontSize: 20, fontWeight: 700 }}>
-                        {pieActive ? fmtW(pieItems.find((it) => it.key === pieActive)?.value || 0) : fmtW(view.totalValue)}
+                      <p style={{ ...NUM, margin: "3px 0 0", fontSize: 17, fontWeight: 700 }}>
+                        {fmtWon(pieActive ? pieItems.find((it) => it.key === pieActive)?.value || 0 : view.totalValue)}
                       </p>
                     </div>
                   </div>
                 </div>
-                <div style={{ flex: 1, overflowY: "auto" }}>
-                  {pieItems.map((it, i) => (
-                    <div key={it.key}
-                      onClick={() => setPieActive((p) => (p === it.key ? null : it.key))}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 10, padding: "7px 6px",
-                        cursor: "pointer", borderTop: i ? `0.5px solid ${C.sep}` : "none",
-                        opacity: pieActive && pieActive !== it.key ? 0.4 : 1, transition: "opacity .2s",
-                      }}>
-                      <span style={{ width: 10, height: 10, borderRadius: "50%", background: it.color, flexShrink: 0 }} />
-                      <span style={{ flex: 1, fontSize: 14 }}>{it.label}</span>
-                      <span style={{ ...NUM, fontSize: 14, fontWeight: 600 }}>
-                        {((it.value / pieTotal) * 100).toFixed(2)}%
-                      </span>
-                    </div>
-                  ))}
+                <div style={{ flex: 1, minWidth: 0, width: "100%", maxHeight: 240, overflowY: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ ...TH, textAlign: "left", width: "46%" }}>{pieMode === "종목별" ? "종목" : pieMode === "섹터별" ? "섹터" : "국가"}</th>
+                        <th style={TH}>평가금액</th>
+                        <th style={{ ...TH, width: "18%" }}>비중</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pieItems.map((it) => (
+                        <tr key={it.key} onClick={() => setPieActive((p) => (p === it.key ? null : it.key))}
+                          style={{ cursor: "pointer", opacity: pieActive && pieActive !== it.key ? 0.4 : 1, transition: "opacity .2s" }}>
+                          <td style={{ ...TD, textAlign: "left", paddingLeft: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                            <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: it.color, marginRight: 9, verticalAlign: 1 }} />
+                            {it.label}
+                          </td>
+                          <td style={TD}>{fmtWon(it.value)}</td>
+                          <td style={TD}>{((it.value / pieTotal) * 100).toFixed(2)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* 오른쪽: 계좌별 성과 */}
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <h2 style={{ margin: "0 0 10px", fontSize: 22, fontWeight: 700 }}>계좌별 성과</h2>
-            <div style={{ background: C.card, borderRadius: 16, padding: "8px 22px 10px", overflowY: "auto", boxSizing: "border-box", height: 385, maxHeight: 385 }}>
-              {acctCards.length === 0 ? (
-                <p style={{ padding: "20px 0", fontSize: 14, color: C.sec, textAlign: "center" }}>계좌 데이터가 없습니다.</p>
-              ) : (
-                acctCards.map((a, i) => <AcctBar key={a.name + acctSel} a={a} max={maxPct} delay={i * 80} />)
-              )}
-              <div style={{ height: 8 }} />
+          {/* 계좌별 성과: 표 */}
+          <section>
+            <h2 style={{ margin: "0 0 10px", fontSize: 17, fontWeight: 700, lineHeight: "30px" }}>계좌별 성과</h2>
+            <div style={{ background: C.box, borderRadius: 18, padding: 8 }}>
+              <div style={{ background: C.card, borderRadius: 14, padding: "8px 22px 10px", overflowX: "auto" }}>
+                {acctCards.length === 0 ? (
+                  <p style={{ padding: "20px 0", fontSize: 14, color: C.sec, textAlign: "center" }}>계좌 데이터가 없습니다.</p>
+                ) : (
+                  <table style={{ width: "100%", minWidth: 520, borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ ...TH, textAlign: "left" }}>계좌</th>
+                        <th style={TH}>평가금액</th>
+                        <th style={TH}>투자원금</th>
+                        <th style={TH}>평가손익</th>
+                        <th style={TH}>수익률</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {acctCards.map((a) => {
+                        const col = a.pct > 0 ? C.red : a.pct < 0 ? C.blue : C.label;
+                        return (
+                          <tr key={a.name}>
+                            <td style={{ ...TD, textAlign: "left", paddingLeft: 0, fontWeight: 700 }}>{a.name}</td>
+                            <td style={TD}>{a.val.replace("₩", "")}원</td>
+                            <td style={{ ...TD, color: C.sec }}>{a.inv.replace("₩", "")}원</td>
+                            <td style={{ ...TD, color: col }}>{a.gain.replace("₩", "")}원</td>
+                            <td style={{ ...TD, color: col }}>
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                                <span style={{ width: 54, height: 5, borderRadius: 3, background: C.fill, overflow: "hidden", display: "inline-block" }}>
+                                  <span style={{ display: "block", height: "100%", width: `${Math.min(100, (Math.abs(a.pct) / maxPct) * 100)}%`, background: col }} />
+                                </span>
+                                {a.pct >= 0 ? "+" : ""}{a.pct.toFixed(2)}%
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* 전체 너비 버튼 */}
           <button onClick={() => setShowTrades(true)}
-            style={{ gridColumn: "1 / -1", textAlign: "center", background: C.card, borderRadius: 10, padding: 13, fontSize: 17, color: C.blue, border: "none", cursor: "pointer", fontFamily: "inherit" }}>
-            전체 거래 내역 보기 · {filteredTrades.length}건
+            style={{ textAlign: "center", background: C.box, borderRadius: 12, padding: 14, fontSize: 15, fontWeight: 700, color: C.label, border: "none", cursor: "pointer", fontFamily: "inherit" }}>
+            전체 거래 내역 보기 · {filteredTrades.length}건 ›
           </button>
         </div>
       </main>
@@ -288,7 +328,7 @@ export default function AssetPage({
           <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>전체 거래 내역{acctSel !== "전체" ? ` · ${acctSel}` : ""}</h2>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <button onClick={() => { setEditId(null); setForm(INIT_FORM()); setIncomeForm(INIT_INCOME()); setFormTab('trade'); setShowAddForm(true); }}
-              style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 14px", borderRadius: 10, border: "none", background: C.blue, color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+              style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 14px", borderRadius: 10, border: "none", background: C.accent, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
               <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> 거래 추가
             </button>
             <button onClick={() => setShowTrades(false)}
@@ -517,7 +557,7 @@ export default function AssetPage({
                 취소
               </button>
               <button onClick={formTab === "income" && !editId ? handleIncomeSave : handleSave} disabled={saving || incomeSaving}
-                style={{ padding: "10px 22px", borderRadius: 10, border: "none", background: C.blue, color: "#fff", fontSize: 15, fontWeight: 600, cursor: (saving || incomeSaving) ? "not-allowed" : "pointer", opacity: (saving || incomeSaving) ? 0.6 : 1, fontFamily: "inherit" }}>
+                style={{ padding: "10px 22px", borderRadius: 10, border: "none", background: C.accent, color: "#fff", fontSize: 15, fontWeight: 600, cursor: (saving || incomeSaving) ? "not-allowed" : "pointer", opacity: (saving || incomeSaving) ? 0.6 : 1, fontFamily: "inherit" }}>
                 {(saving || incomeSaving) ? "저장 중…" : "저장"}
               </button>
             </div>

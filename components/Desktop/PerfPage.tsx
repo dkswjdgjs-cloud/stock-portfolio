@@ -108,7 +108,7 @@ export default function PerfPage({
 
   return (
     <main data-m="pad" style={{ padding: "20px 28px 40px" }}>
-      <h1 style={{ margin: 0, fontSize: 34, fontWeight: 700, letterSpacing: "-0.026em" }}>성과 추이</h1>
+      <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>성과 추이</h1>
       {last ? (
         <p style={{ margin: "3px 0 0", fontSize: 15, color: C.sec }}>
           {last.label} 기준 · 평가액 {fmtW(last.value)} · 누적수익{" "}
@@ -121,7 +121,7 @@ export default function PerfPage({
       )}
 
       <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, whiteSpace: "nowrap" }}>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, whiteSpace: "nowrap" }}>
           {mode === "누적" ? `누적 추이 · ${aggSel}` : `${mode}별 수익금`}
         </h2>
         <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end" }}>
@@ -134,7 +134,7 @@ export default function PerfPage({
           )}
         </div>
       </div>
-      <div style={{ background: C.card, borderRadius: 16, padding: 22, marginBottom: 26, minHeight: 280 }}>
+      <div data-card style={{ background: C.card, borderRadius: 16, padding: 22, marginBottom: 26, minHeight: 280 }}>
         {isEmpty ? (
           <div style={{ height: 280, display: "grid", placeItems: "center", color: C.sec, fontSize: 14 }}>
             성과 추이 데이터가 아직 없습니다.
@@ -147,15 +147,15 @@ export default function PerfPage({
       </div>
 
       <div data-m="wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>결산 내역</h2>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>결산 내역</h2>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button onClick={openSave} style={{ fontSize: 13, fontWeight: 600, color: "#fff", background: C.blue, borderRadius: 8, padding: "5px 13px", border: "none", cursor: "pointer" }}>
+          <button onClick={openSave} style={{ fontSize: 13, fontWeight: 600, color: "#fff", background: C.accent, borderRadius: 8, padding: "5px 13px", border: "none", cursor: "pointer" }}>
             평가액 저장
           </button>
           <span style={{ fontSize: 13, fontWeight: 600, color: C.sec, background: C.fill, borderRadius: 6, padding: "3px 9px" }}>{unit}별</span>
         </div>
       </div>
-      <div style={{ background: C.card, borderRadius: 16, overflow: "hidden" }}>
+      <div data-card style={{ background: C.card, borderRadius: 16, overflow: "hidden" }}>
         <div style={{ display: "grid", gridTemplateColumns: "96px 1fr 1fr 1fr 1fr", gap: 8, padding: "10px 22px", background: C.fill }}>
           {["날짜", "평가액", "누적투자금", "누적수익금", `${unit} 수익금`].map((h, i) => (
             <span key={h} style={{ fontSize: 12, fontWeight: 600, color: C.sec, textAlign: i ? "right" : "left" }}>{h}</span>
@@ -210,7 +210,7 @@ export default function PerfPage({
                 취소
               </button>
               <button onClick={handleSave} disabled={saving}
-                style={{ flex: 2, padding: "12px 0", borderRadius: 10, border: "none", background: C.blue, color: "#fff", fontSize: 15, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.7 : 1 }}>
+                style={{ flex: 2, padding: "12px 0", borderRadius: 10, border: "none", background: C.accent, color: "#fff", fontSize: 15, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.7 : 1 }}>
                 {saving ? "저장 중..." : "저장"}
               </button>
             </div>

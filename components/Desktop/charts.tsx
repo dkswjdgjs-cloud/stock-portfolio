@@ -1,7 +1,5 @@
-﻿"use client";
-import { useEffect, useRef, useState } from "react";
-import { C, NUM } from "@/lib/glow-theme";
-import type { AcctPerf } from "@/lib/tabletV2Helpers";
+"use client";
+import { C } from "@/lib/glow-theme";
 
 export interface DonutItem {
   key: string;
@@ -78,38 +76,5 @@ export function PriceChart({ data, currency }: { data: ChartPoint[]; currency: s
       <path d={path} fill="none" stroke={col} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={lx} cy={ly} r="3.5" fill={col} />
     </svg>
-  );
-}
-
-// ===== 계좌별 성과 바 =====
-export function AcctBar({ a, max, delay }: { a: AcctPerf; max: number; delay: number }) {
-  const [w, setW] = useState(0);
-  const isPos = a.pct >= 0;
-  const accent = isPos ? C.red : C.blue;
-  const didAnimate = useRef(false);
-  useEffect(() => {
-    const target = (Math.abs(a.pct) / max) * 100;
-    if (didAnimate.current) { setW(target); return; }
-    didAnimate.current = true;
-    const t = setTimeout(() => setW(target), 200 + delay);
-    return () => clearTimeout(t);
-  }, [a.pct, max, delay]);
-  return (
-    <div style={{ padding: "13px 0", borderTop: "none" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontSize: 17, fontWeight: 600 }}>{a.name}</span>
-        <span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
-          <span style={{ ...NUM, fontSize: 14, color: C.sec }}>{a.val}</span>
-          <span style={{ ...NUM, fontSize: 17, fontWeight: 700, color: accent }}>{isPos ? "+" : ""}{a.pct.toFixed(2)}%</span>
-        </span>
-      </div>
-      <div style={{ height: 5, borderRadius: 3, background: C.fill, margin: "9px 0 7px", overflow: "hidden" }}>
-        <div style={{ height: "100%", width: `${w}%`, borderRadius: 3, background: accent, transition: "width .8s cubic-bezier(.25,.8,.3,1)" }} />
-      </div>
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <span style={{ ...NUM, fontSize: 13, color: C.sec }}>투입 {a.inv}</span>
-        <span style={{ ...NUM, fontSize: 13, fontWeight: 600, color: accent }}>{a.gain}</span>
-      </div>
-    </div>
   );
 }

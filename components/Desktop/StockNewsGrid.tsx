@@ -8,17 +8,18 @@ const PREVIEW_SIZE = 4;
 function NewsCard({ item }: { item: NewsItem }) {
   return (
     <a
+      data-card
       href={item.link}
       target="_blank"
       rel="noopener noreferrer"
-      style={{ display: "block", textDecoration: "none", color: "inherit" }}
+      style={{ display: "block", textDecoration: "none", color: "inherit", borderRadius: 14, padding: "14px 16px", background: C.card, minWidth: 0 }}
     >
-      <p style={{ margin: "0 0 4px", fontSize: 13.8, fontWeight: 500, color: C.sec }}>
-        {item.source}
+      <p style={{ ...NUM, margin: 0, fontSize: 12, fontWeight: 500, color: C.ter, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {item.source} · {item.timeAgo}
       </p>
       <p
         style={{
-          margin: 0, fontSize: 18.6, fontWeight: 700, lineHeight: 1.35, color: C.label,
+          margin: "6px 0 0", fontSize: 15.5, fontWeight: 700, lineHeight: 1.4, color: C.label,
           display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
         }}
       >
@@ -27,14 +28,13 @@ function NewsCard({ item }: { item: NewsItem }) {
       {item.description && (
         <p
           style={{
-            margin: "6px 0 0", fontSize: 15, lineHeight: 1.4, color: C.sec,
+            margin: "5px 0 0", fontSize: 13.5, fontWeight: 500, lineHeight: 1.45, color: C.sec,
             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
           }}
         >
           {item.description}
         </p>
       )}
-      <p style={{ ...NUM, margin: "8px 0 0", fontSize: 13.2, color: C.ter }}>{item.timeAgo}</p>
     </a>
   );
 }
@@ -68,7 +68,7 @@ export default function StockNewsGrid({
 
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "22px 28px" }}>
+      <div data-m="stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         {shown.map((item, ii) => (
           <NewsCard key={ii} item={item} />
         ))}
@@ -77,12 +77,12 @@ export default function StockNewsGrid({
         <button
           onClick={onMore}
           style={{
-            display: "block", marginTop: 16, padding: 0,
-            background: "none", border: "none", color: C.blue,
+            display: "block", marginTop: 12, padding: 0,
+            background: "none", border: "none", color: C.sec,
             fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
           }}
         >
-          더 보기
+          더 보기 ›
         </button>
       )}
     </>

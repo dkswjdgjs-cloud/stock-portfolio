@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./glow-tokens.css";
 import { C, FONT } from "@/lib/glow-theme";
-import { buildView, buildLiveAccts, holdingOf, type MockStock } from "@/lib/tabletV2Helpers";
+import { ACCT_LIST, buildView, buildLiveAccts, holdingOf, type MockStock } from "@/lib/tabletV2Helpers";
 import { useTabletV2Data } from "@/lib/tabletV2Data";
 import { useRealtimePrices, applyRealtimePrice } from "@/lib/useRealtimePrices";
 import { loadFavorites, saveFavorites, toggleFav, type FavEntry } from "@/lib/tabletV2Favorites";
@@ -11,7 +11,7 @@ import PortfolioPage from "@/components/Desktop/PortfolioPage";
 import AssetPage from "@/components/Desktop/AssetPage";
 import PerfPage from "@/components/Desktop/PerfPage";
 import StockDetail from "@/components/Desktop/StockDetail";
-import { SidebarToggle } from "@/components/Desktop/ui";
+import { AcctNav, PageTabs, Rail, TopBar } from "@/components/Desktop/Chrome";
 
 // 휴대폰 화면(폭 767px 이하)인지. 화면 회전·창 크기 변경에도 따라간다.
 function useIsPhone(): boolean {
@@ -50,7 +50,7 @@ export default function DesktopPage() {
     const update = () => {
       const isDark = document.querySelector('.glow-v2')?.getAttribute('data-theme') === 'dark'
         || (!(document.querySelector('.glow-v2')?.getAttribute('data-theme')) && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.body.style.background = isDark ? '#000000' : '#F2F2F7';
+      document.body.style.background = isDark ? '#111214' : '#FFFFFF';
     };
     update();
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -153,6 +153,12 @@ export default function DesktopPage() {
   // ===== 계좌 필터 기준 파생 데이터 =====
   const view = useMemo(() => buildView(liveStocks, cash, acctSel), [liveStocks, cash, acctSel]);
   const totalView = useMemo(() => buildView(liveStocks, cash, "전체"), [liveStocks, cash]);
+  // 왼쪽 계좌 메뉴에 표시할 계좌별 평가액
+  const acctAmounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const a of ACCT_LIST) m[a] = buildView(liveStocks, cash, a).totalValue;
+    return m;
+  }, [liveStocks, cash]);
 
   // ===== 관련 뉴스 대상 종목 (보유 종목 상위 5개 / 즐겨찾기 종목 상위 5개) =====
   const newsHeldStocks = useMemo(
@@ -213,7 +219,19 @@ export default function DesktopPage() {
     if (id) setSelected(id);
   };
 
-  const sbBtn = isPhone ? null : <SidebarToggle open={sbOpen} onToggle={() => setSbOpen((o) => !o)} />;
+  // 종목 목록 패널 열고 닫기는 오른쪽 아이콘 바(Rail)에서 한다
+  const onRail = (m: string) => {
+    if (m === "__close") { setSbOpen(false); return; }
+    if (sbOpen && listMode === m) { setSbOpen(false); return; }
+    setListMode(m); setSbOpen(true); setQuery("");
+  };
+  const goHome = () => { setSelected(null); setListMode("보유"); setQuery(""); if (isPhone) setMView("main"); };
+  // 검색하면 오른쪽 패널을 펼쳐 결과를 보여준다
+  const onQuery = (q: string) => { setQuery(q); if (q.trim()) { setSbOpen(true); if (isPhone) setMView("list"); } };
+  const pageNote = (() => {
+    const d = new Date();
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 ${["일", "월", "화", "수", "목", "금", "토"][d.getDay()]}요일 · 실시간`;
+  })();
 
   // 즐겨찾기 모드 빈 상태
   const showFavEmpty = !sel && listMode === "즐겨찾기" && !query.trim();
@@ -237,7 +255,7 @@ export default function DesktopPage() {
           <div style={{ fontSize: 22, fontWeight: 700, color: C.red, marginBottom: 8 }}>데이터 로드 실패</div>
           <div style={{ fontSize: 14, marginBottom: 20 }}>{error}</div>
           <button onClick={refresh}
-            style={{ background: C.blue, color: "white", border: "none", borderRadius: 10, padding: "10px 22px", fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+            style={{ background: C.accent, color: "white", border: "none", borderRadius: 10, padding: "10px 22px", fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
             다시 시도
           </button>
         </div>
@@ -245,38 +263,47 @@ export default function DesktopPage() {
     );
   }
 
+  const sidebar = (
+    <Sidebar
+      open={isPhone ? mView === "list" && !sel : sbOpen}
+      fullWidth={isPhone}
+      view={view}
+      tab={tab}
+      onTab={setTab}
+      acctSel={acctSel}
+      selected={selected}
+      onPick={pick}
+      query={query}
+      listMode={listMode}
+      onListMode={setListMode}
+      favs={favs}
+      onToggleFav={handleToggleFav}
+      favStocks={liveFavStocks}
+      onCashEdit={openCashEdit}
+    />
+  );
+
   return (
     <div
       className="glow-v2"
       data-theme={themeAttr}
       style={{
-        height: "100dvh", display: "flex", overflow: "hidden",
-        fontFamily: FONT, background: C.bgGrouped, color: C.label,
-        letterSpacing: "-0.022em",
+        height: "100dvh", display: "flex", flexDirection: "column", overflow: "hidden",
+        fontFamily: FONT, background: C.bgGrouped, color: C.label, fontWeight: 500,
+        letterSpacing: "-0.02em",
         paddingBottom: isPhone && !sel ? `calc(${MOBILE_BAR_H}px + env(safe-area-inset-bottom))` : 0,
       }}>
-      <Sidebar
-        open={isPhone ? mView === "list" && !sel : sbOpen}
-        fullWidth={isPhone}
-        view={view}
-        tab={tab}
-        onTab={setTab}
-        acctSel={acctSel}
-        onAcct={(a) => { setAcctSel(a); setSelected(null); }}
-        selected={selected}
-        onPick={pick}
-        onHome={() => setSelected(null)}
-        query={query}
-        onQuery={setQuery}
-        listMode={listMode}
-        onListMode={setListMode}
-        favs={favs}
-        onToggleFav={handleToggleFav}
-        favStocks={liveFavStocks}
-        rtConnected={rtConnected}
-        onCashEdit={openCashEdit}
-      />
-
+      <TopBar query={query} onQuery={onQuery} rtConnected={rtConnected} theme={theme} onTheme={cycleTheme}
+        onRefresh={refresh} onHome={goHome} compact={isPhone} />
+      {isPhone ? (
+        <AcctNav horizontal value={acctSel} onChange={(a) => { setAcctSel(a); setSelected(null); }} amounts={acctAmounts} />
+      ) : (
+        <PageTabs items={["포트폴리오", "자산배분", "성과 추이"]} value={sel ? -1 : page}
+          onChange={(p) => { setPage(p); setSelected(null); }} note={pageNote} />
+      )}
+      <div style={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden" }}>
+      {!isPhone && <AcctNav value={acctSel} onChange={(a) => { setAcctSel(a); setSelected(null); }} amounts={acctAmounts} />}
+      {isPhone && sidebar}
       {isPhone && mView === "list" && !sel ? null : sel && selH ? (
         <div style={{ flex: 1, minWidth: 0, height: "100%", overflowY: "auto" }}>
           <StockDetail
@@ -285,7 +312,7 @@ export default function DesktopPage() {
             holding={selH}
             acctSel={acctSel}
             totalValue={view.totalValue}
-            topLeft={sbBtn}
+            topLeft={null}
             onBack={() => setSelected(null)}
           />
         </div>
@@ -298,7 +325,7 @@ export default function DesktopPage() {
             holding={null}
             acctSel={acctSel}
             totalValue={view.totalValue}
-            topLeft={sbBtn}
+            topLeft={null}
             onBack={() => setSelected(null)}
           />
         </div>
@@ -318,28 +345,6 @@ export default function DesktopPage() {
         </div>
       ) : (
         <div style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 20px 0", flexShrink: 0, background: C.bgGrouped }}>
-            {sbBtn}
-            <div style={{ display: isPhone ? "none" : "inline-flex", background: "rgba(120,120,128,0.12)", borderRadius: 9, padding: 2 }}>
-              {["포트폴리오", "자산배분", "성과 추이"].map((label, p) => (
-                <button key={label} onClick={() => setPage(p)}
-                  style={{
-                    border: "none", padding: "5px 20px", borderRadius: 7, fontSize: 13,
-                    fontFamily: "inherit", fontWeight: page === p ? 600 : 500, cursor: "pointer",
-                    background: page === p ? C.card : "transparent",
-                    boxShadow: page === p ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-                    color: C.label, transition: "all .15s",
-                  }}>{label}</button>
-              ))}
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={cycleTheme} title={theme === "auto" ? "시스템 테마" : theme === "dark" ? "다크 모드" : "라이트 모드"}
-                style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: C.fill, color: C.blue, fontSize: 17, cursor: "pointer" }}>
-                {theme === "dark" ? "🌙" : theme === "light" ? "☀️" : "🌓"}
-              </button>
-              <button onClick={refresh} style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: C.fill, color: C.blue, fontSize: 17, cursor: "pointer" }} title="새로고침">↻</button>
-            </div>
-          </div>
           {page === 0 ? (
             <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
               <PortfolioPage
@@ -367,7 +372,7 @@ export default function DesktopPage() {
           ) : (
             <div style={{ flex: 1, overflowY: "auto" }}>
               <PerfPage
-                topLeft={sbBtn}
+                topLeft={null}
                 perfDays={perfDays}
                 agg={agg}
                 totalInvested={summary.totalInvested}
@@ -377,6 +382,9 @@ export default function DesktopPage() {
           )}
         </div>
       )}
+      {!isPhone && sidebar}
+      {!isPhone && <Rail mode={listMode} open={sbOpen} onMode={onRail} />}
+      </div>
       {isPhone && !sel && (
         <nav style={{
           position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1000,
@@ -392,7 +400,7 @@ export default function DesktopPage() {
                 style={{
                   flex: 1, border: "none", background: "transparent", cursor: "pointer",
                   fontFamily: "inherit", fontSize: 13, fontWeight: active ? 700 : 500,
-                  color: active ? C.blue : C.sec,
+                  color: active ? C.label : C.ter,
                 }}>{t.label}</button>
             );
           })}
@@ -420,7 +428,7 @@ export default function DesktopPage() {
                 취소
               </button>
               <button onClick={handleCashSave} disabled={cashSaving}
-                style={{ flex: 2, padding: "12px 0", borderRadius: 10, border: "none", background: C.blue, color: "#fff", fontSize: 15, fontWeight: 700, cursor: cashSaving ? "not-allowed" : "pointer", opacity: cashSaving ? 0.7 : 1, fontFamily: FONT }}>
+                style={{ flex: 2, padding: "12px 0", borderRadius: 10, border: "none", background: C.accent, color: "#fff", fontSize: 15, fontWeight: 700, cursor: cashSaving ? "not-allowed" : "pointer", opacity: cashSaving ? 0.7 : 1, fontFamily: FONT }}>
                 {cashSaving ? "저장 중..." : "저장"}
               </button>
             </div>

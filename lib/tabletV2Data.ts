@@ -19,11 +19,11 @@ import {
   type PortfolioSummary,
 } from "./tabletV2Helpers";
 
-// ===== 색 팔레트 (iOS 차트 톤) =====
+// ===== 종목 로고 원 색 팔레트 (흰 글씨가 잘 보이는 진한 톤) =====
 const PALETTE = [
-  "#5856D6", "#30B0C7", "#007AFF", "#AF52DE",
-  "#00C7BE", "#34C759", "#5AC8FA", "#FFCC00",
-  "#7B68EE", "#4A90D9", "#48D1CC", "#88D498",
+  "#E4312B", "#C8743A", "#3D4BD8", "#1B3C9C",
+  "#D9A520", "#2A2A48", "#0F9D8A", "#7B3FD6",
+  "#D2496E", "#4A6FA5", "#2E8B57", "#8A5A44",
 ];
 function colorFor(key: string): string {
   let h = 0;

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { C } from "@/lib/glow-theme";
 import { type NewsTarget } from "@/lib/useStockNews";
 import StockNewsGrid from "./StockNewsGrid";
-import { Segment } from "./ui";
+import { Chips } from "./ui";
 
 export default function NewsSection({
   heldStocks, favStocks, onSelectStock,
@@ -19,7 +19,7 @@ export default function NewsSection({
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>관련 뉴스</h2>
-        <Segment compact items={["보유 종목", "즐겨찾기"]} value={mode} onChange={setMode} />
+        <Chips items={["보유 종목", "즐겨찾기"]} value={mode} onChange={setMode} />
       </div>
 
       {stocks.length === 0 ? (
@@ -27,15 +27,14 @@ export default function NewsSection({
           {mode === "즐겨찾기" ? "즐겨찾기한 종목이 없습니다." : "보유 종목이 없습니다."}
         </p>
       ) : (
-        stocks.map((s, si) => (
+        stocks.map((s) => (
           <div
             key={s.id}
             style={{
-              marginBottom: 28, paddingBottom: 22,
-              borderBottom: si < stocks.length - 1 ? `0.5px solid ${C.sep}` : "none",
+              marginBottom: 26,
             }}
           >
-            <h3 style={{ margin: "0 0 14px", fontSize: 19, fontWeight: 700 }}>{s.name}</h3>
+            <h3 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>{s.name}</h3>
             <StockNewsGrid target={s} fetchCount={8} onMore={() => onSelectStock(s.id)} />
           </div>
         ))
