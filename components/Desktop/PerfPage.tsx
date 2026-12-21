@@ -2,10 +2,22 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { C, NUM } from "@/lib/glow-theme";
 import { fmtW, profitBars, type AggUnit, type PerfPoint } from "@/lib/tabletV2Helpers";
-import { PerfLineChart, ProfitBarChart } from "./charts";
+import { PerfLineChart, ProfitBarChart } from "./perfCharts";
 import { Segment } from "./ui";
 
 type PerfMode = "누적" | "년" | "월" | "일";
+type RangeSel = "1개월" | "3개월" | "6개월" | "1년" | "전체";
+const RANGE_MONTHS: Record<RangeSel, number | null> = { "1개월": 1, "3개월": 3, "6개월": 6, "1년": 12, "전체": null };
+
+/** 마지막 데이터 날짜에서 N개월 전 이후의 첫 인덱스 */
+function rangeStart(dates: Date[], sel: RangeSel): number {
+  const months = RANGE_MONTHS[sel];
+  if (months === null || dates.length === 0) return 0;
+  const last = dates[dates.length - 1];
+  const cut = new Date(last.getFullYear(), last.getMonth() - months, last.getDate());
+  const i = dates.findIndex((d) => d >= cut);
+  return i < 0 ? 0 : Math.max(0, i - 1); // 시작점 직전 값 하나를 포함해 첫날 변동도 보이게
+}
 
 interface TableRow extends PerfPoint {
   delta: number;
@@ -30,12 +42,22 @@ export default function PerfPage({
 }) {
   const [mode, setMode] = useState<PerfMode>("누적");
   const [aggSel, setAggSel] = useState<AggUnit>("일별");
+  const [range, setRange] = useState<RangeSel>("전체");
   const [showSave, setShowSave] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveForm, setSaveForm] = useState({ date: todayStr(), valuation: "", totalInvested: "", cumulativeProfit: "" });
 
-  const linePts = mode === "누적" ? agg[aggSel]() : null;
-  const bars = mode !== "누적" ? profitBars(perfDays, agg, mode as "년" | "월" | "일") : null;
+  // 기간 버튼은 일 단위로 볼 때만 의미가 있음 (누적·일별, 일별 수익금)
+  const showRange = (mode === "누적" && aggSel === "일별") || mode === "일";
+  const linePtsAll = mode === "누적" ? agg[aggSel]() : null;
+  const linePts = linePtsAll && showRange
+    ? linePtsAll.slice(rangeStart(linePtsAll.map((p) => p.date), range))
+    : linePtsAll;
+  const barsAll = mode !== "누적" ? profitBars(perfDays, agg, mode as "년" | "월" | "일") : null;
+  // 일별 막대는 perfDays와 순서가 같으므로 같은 인덱스로 자른다 (첫 막대는 직전 값 기준이라 +1)
+  const bars = barsAll && mode === "일" && range !== "전체"
+    ? barsAll.slice(Math.min(barsAll.length - 1, rangeStart(perfDays.map((p) => p.date), range) + 1))
+    : barsAll;
 
   const unit =
     mode === "누적"
@@ -98,14 +120,17 @@ export default function PerfPage({
         <p style={{ margin: "3px 0 0", fontSize: 15, color: C.sec }}>스냅샷 데이터가 아직 없습니다.</p>
       )}
 
-      <div data-m="wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
+      <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, whiteSpace: "nowrap" }}>
           {mode === "누적" ? `누적 추이 · ${aggSel}` : `${mode}별 수익금`}
         </h2>
-        <div data-m="wrap" style={{ display: "flex", gap: 10 }}>
+        <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end" }}>
           <Segment compact items={["누적", "년", "월", "일"]} value={mode} onChange={(m) => setMode(m as PerfMode)} />
           {mode === "누적" && (
             <Segment compact items={["일별", "월별", "분기별", "년도별"]} value={aggSel} onChange={(a) => setAggSel(a as AggUnit)} />
+          )}
+          {showRange && (
+            <Segment compact items={["1개월", "3개월", "6개월", "1년", "전체"]} value={range} onChange={(r) => setRange(r as RangeSel)} />
           )}
         </div>
       </div>
