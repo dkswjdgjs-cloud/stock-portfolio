@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { C, FONT, NUM } from "@/lib/glow-theme";
 
 // ===== 등락률 배지 =====
@@ -39,6 +40,64 @@ export function Segment({
           {it}
         </button>
       ))}
+    </div>
+  );
+}
+
+// ===== 드롭다운 (버튼을 누르면 목록이 펼쳐지는 간단한 선택 상자) =====
+export function Dropdown({
+  items, value, onChange, label,
+}: {
+  items: string[];
+  value: string;
+  onChange: (v: string) => void;
+  label?: (v: string) => string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const show = label ?? ((v: string) => v);
+  return (
+    <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        style={{
+          display: "inline-flex", alignItems: "center", gap: 6, height: 32, padding: "0 10px 0 12px",
+          border: `1px solid ${open ? C.label : C.line}`, borderRadius: 8, background: C.card,
+          color: C.label, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
+        }}>
+        {show(value)}
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden
+          style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }}>
+          <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke={C.sec} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div role="listbox" style={{
+          position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 50, minWidth: "100%",
+          background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, padding: 4,
+          boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+        }}>
+          {items.map((it) => (
+            <button key={it} type="button" role="option" aria-selected={it === value}
+              onClick={() => { onChange(it); setOpen(false); }}
+              style={{
+                display: "block", width: "100%", textAlign: "left", border: "none", borderRadius: 6,
+                padding: "7px 12px", fontFamily: FONT, fontSize: 13, whiteSpace: "nowrap", cursor: "pointer",
+                fontWeight: it === value ? 700 : 500, color: it === value ? C.label : C.sec,
+                background: it === value ? C.fill : "transparent",
+              }}>
+              {show(it)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

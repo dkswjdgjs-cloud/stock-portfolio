@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { C, NUM } from "@/lib/glow-theme";
 import { fmtW, profitBars, type AggUnit, type PerfPoint } from "@/lib/tabletV2Helpers";
 import { PerfLineChart, ProfitBarChart } from "./perfCharts";
-import { Segment } from "./ui";
+import { Dropdown } from "./ui";
 
 type PerfMode = "누적" | "년" | "월" | "일";
 type RangeSel = "1개월" | "3개월" | "6개월" | "1년" | "전체";
@@ -124,17 +124,17 @@ export default function PerfPage({
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, whiteSpace: "nowrap" }}>
           {mode === "누적" ? `누적 추이 · ${aggSel}` : `${mode}별 수익금`}
         </h2>
-        <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end" }}>
-          <Segment compact items={["누적", "년", "월", "일"]} value={mode} onChange={(m) => setMode(m as PerfMode)} />
+        <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+          <Dropdown items={["누적", "년", "월", "일"]} value={mode} onChange={(m) => setMode(m as PerfMode)} label={(m) => (m === "누적" ? "누적" : `${m}별 수익`)} />
           {mode === "누적" && (
-            <Segment compact items={["일별", "월별", "분기별", "년도별"]} value={aggSel} onChange={(a) => setAggSel(a as AggUnit)} />
+            <Dropdown items={["일별", "월별", "분기별", "년도별"]} value={aggSel} onChange={(a) => setAggSel(a as AggUnit)} />
           )}
           {showRange && (
-            <Segment compact items={["1개월", "3개월", "6개월", "1년", "전체"]} value={range} onChange={(r) => setRange(r as RangeSel)} />
+            <Dropdown items={["1개월", "3개월", "6개월", "1년", "전체"]} value={range} onChange={(r) => setRange(r as RangeSel)} label={(r) => (r === "전체" ? "전체 기간" : r)} />
           )}
         </div>
       </div>
-      <div data-card style={{ background: C.card, borderRadius: 16, padding: 22, marginBottom: 26, minHeight: 280 }}>
+      <div style={{ paddingTop: 4, marginBottom: 26, minHeight: 280 }}>
         {isEmpty ? (
           <div style={{ height: 280, display: "grid", placeItems: "center", color: C.sec, fontSize: 14 }}>
             성과 추이 데이터가 아직 없습니다.
