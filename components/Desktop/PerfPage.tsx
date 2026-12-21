@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { C, NUM } from "@/lib/glow-theme";
 import { fmtW, profitBars, type AggUnit, type PerfPoint } from "@/lib/tabletV2Helpers";
-import { PerfLineChart, ProfitBarChart } from "./perfCharts";
+import { PerfLineChart, ProfitBarChart, type PerfLook } from "./perfCharts";
 import { Segment } from "./ui";
 
 type PerfMode = "누적" | "년" | "월" | "일";
@@ -32,8 +32,9 @@ const INPUT_STYLE: React.CSSProperties = {
 };
 
 export default function PerfPage({
-  topLeft, perfDays, agg, totalInvested, onRefresh,
+  topLeft, perfDays, agg, totalInvested, onRefresh, look = "A",
 }: {
+  look?: PerfLook;
   topLeft: ReactNode;
   perfDays: PerfPoint[];
   agg: Record<AggUnit, () => PerfPoint[]>;
@@ -49,15 +50,15 @@ export default function PerfPage({
 
   // 기간 버튼은 일 단위로 볼 때만 의미가 있음 (누적·일별, 일별 수익금)
   const showRange = (mode === "누적" && aggSel === "일별") || mode === "일";
-  const linePtsAll = mode === "누적" ? agg[aggSel]() : null;
-  const linePts = linePtsAll && showRange
-    ? linePtsAll.slice(rangeStart(linePtsAll.map((p) => p.date), range))
-    : linePtsAll;
-  const barsAll = mode !== "누적" ? profitBars(perfDays, agg, mode as "년" | "월" | "일") : null;
-  // 일별 막대는 perfDays와 순서가 같으므로 같은 인덱스로 자른다 (첫 막대는 직전 값 기준이라 +1)
-  const bars = barsAll && mode === "일" && range !== "전체"
-    ? barsAll.slice(Math.min(barsAll.length - 1, rangeStart(perfDays.map((p) => p.date), range) + 1))
-    : barsAll;
+  // 기간 버튼은 데이터를 자르지 않고 처음 보여줄 위치만 정한다 (휠/드래그로 그 밖도 볼 수 있게)
+  const linePts = mode === "누적" ? agg[aggSel]() : null;
+  const lineStart = linePts && showRange ? rangeStart(linePts.map((p) => p.date), range) : 0;
+  const bars = mode !== "누적" ? profitBars(perfDays, agg, mode as "년" | "월" | "일") : null;
+  // 일별 막대는 perfDays와 순서가 같다 (첫 막대는 직전 값 기준이라 +1)
+  const barStart = bars && mode === "일" && range !== "전체"
+    ? Math.min(bars.length - 1, rangeStart(perfDays.map((p) => p.date), range) + 1)
+    : 0;
+  const chartKey = `${mode}-${aggSel}-${range}-${perfDays.length}`;
 
   const unit =
     mode === "누적"
@@ -140,9 +141,9 @@ export default function PerfPage({
             성과 추이 데이터가 아직 없습니다.
           </div>
         ) : linePts ? (
-          <PerfLineChart points={linePts} />
+          <PerfLineChart key={chartKey} points={linePts} start={lineStart} fill look={look} />
         ) : bars ? (
-          <ProfitBarChart bars={bars} />
+          <ProfitBarChart key={chartKey} bars={bars} start={barStart} fill />
         ) : null}
       </div>
 
