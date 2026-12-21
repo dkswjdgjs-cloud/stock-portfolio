@@ -5,6 +5,11 @@ import { ACCT_LIST } from "@/lib/tabletV2Helpers";
 
 export type ThemeMode = "auto" | "light" | "dark";
 
+/** 큰 모니터에서 화면이 끝없이 넓어지지 않도록 전체 폭을 제한 (네이버 증권처럼 가운데 정렬) */
+export const MAX_W = 1600;
+// 헤더·탭의 좌우 여백: 화면이 MAX_W보다 넓으면 본문과 같은 위치에서 시작하도록 늘린다
+const SIDE_PAD = `max(24px, calc((100% - ${MAX_W}px) / 2 + 24px))`;
+
 const ICON_BTN: React.CSSProperties = {
   width: 34, height: 34, borderRadius: "50%", border: `1px solid ${C.line}`, background: C.card,
   display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0, padding: 0,
@@ -26,7 +31,7 @@ export function TopBar({
   return (
     <header style={{
       height: compact ? 56 : 64, flexShrink: 0, display: "flex", alignItems: "center",
-      gap: compact ? 12 : 22, padding: compact ? "0 14px" : "0 24px",
+      gap: compact ? 12 : 22, padding: compact ? "0 14px" : `0 ${SIDE_PAD}`,
       borderBottom: `1px solid ${C.line}`, background: C.bgGrouped,
     }}>
       <button onClick={onHome}
@@ -78,7 +83,7 @@ export function TopBar({
 // ===== 밑줄 탭 =====
 export function PageTabs({ items, value, onChange, note }: { items: string[]; value: number; onChange: (i: number) => void; note?: string }) {
   return (
-    <nav style={{ height: 54, flexShrink: 0, display: "flex", alignItems: "stretch", gap: 34, padding: "0 24px", borderBottom: `1px solid ${C.line}`, background: C.bgGrouped }}>
+    <nav style={{ height: 54, flexShrink: 0, display: "flex", alignItems: "stretch", gap: 34, padding: `0 ${SIDE_PAD}`, borderBottom: `1px solid ${C.line}`, background: C.bgGrouped }}>
       {items.map((label, i) => {
         const on = value === i;
         return (

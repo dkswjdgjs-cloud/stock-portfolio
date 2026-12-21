@@ -11,7 +11,7 @@ import PortfolioPage from "@/components/Desktop/PortfolioPage";
 import AssetPage from "@/components/Desktop/AssetPage";
 import PerfPage from "@/components/Desktop/PerfPage";
 import StockDetail from "@/components/Desktop/StockDetail";
-import { AcctNav, PageTabs, Rail, TopBar } from "@/components/Desktop/Chrome";
+import { AcctNav, MAX_W, PageTabs, Rail, TopBar } from "@/components/Desktop/Chrome";
 
 // 휴대폰 화면(폭 767px 이하)인지. 화면 회전·창 크기 변경에도 따라간다.
 function useIsPhone(): boolean {
@@ -301,7 +301,7 @@ export default function DesktopPage() {
         <PageTabs items={["포트폴리오", "자산배분", "성과 추이"]} value={sel ? -1 : page}
           onChange={(p) => { setPage(p); setSelected(null); }} note={pageNote} />
       )}
-      <div style={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden" }}>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden", width: "100%", maxWidth: MAX_W, margin: "0 auto" }}>
       {!isPhone && <AcctNav value={acctSel} onChange={(a) => { setAcctSel(a); setSelected(null); }} amounts={acctAmounts} />}
       {isPhone && sidebar}
       {isPhone && mView === "list" && !sel ? null : sel && selH ? (
