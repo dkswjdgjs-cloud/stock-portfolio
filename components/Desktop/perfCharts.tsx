@@ -81,17 +81,6 @@ export function fmtKShort(v: number): string {
 const won = (v: number) => Math.round(v).toLocaleString("ko-KR") + "원";
 const signedWon = (v: number) => (v > 0 ? "+" : v < 0 ? "-" : "") + Math.round(Math.abs(v)).toLocaleString("ko-KR") + "원";
 
-function smoothPath(pts: [number, number][]): string {
-  if (pts.length < 3) return pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-  const t = 0.18;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
-    d += ` C${(p1[0] + (p2[0] - p0[0]) * t).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) * t).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) * t).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) * t).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
-  }
-  return d;
-}
-
 /** 날짜 라벨(YYYY-MM-DD)들에서 겹치지 않는 X축 눈금 위치를 고른다. idx는 원래 인덱스. */
 function pickXTicks(labels: string[], idx: number[], xOf: (i: number) => number, minGap: number): { i: number; text: string }[] {
   const n = labels.length;
@@ -212,41 +201,50 @@ const AXIS_FONT = 11;
 const HINT = "휠: 확대/축소 · 드래그: 이동 · 더블클릭: 처음으로";
 
 // ===== 누적 추이 라인 차트 (평가액 / 투자금 / 수익금) =====
+// 스타일: 네이버 증권 선 차트처럼 꺾은선 + 오른쪽 축 + 세로 눈금선 + 최고/최저 표시 + 현재값 라벨
 type SeriesKey = "value" | "invested" | "profit";
-/** 디자인 시안. A: 기본, B: 수익 구간 색칠, C: 미니멀, D: 위아래 2단 */
-export type PerfLook = "A" | "B" | "C" | "D";
+const SERIES: { key: SeriesKey; label: string; color: string; width: number; dash?: string }[] = [
+  { key: "value", label: "평가액", color: C.blue, width: 2.6 },
+  { key: "invested", label: "투자금", color: C.gray, width: 1.6, dash: "3 4" },
+  { key: "profit", label: "수익금", color: C.green, width: 2.2 },
+];
+
+function linePath(pts: [number, number][]): string {
+  return pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+}
+
+/** 오른쪽 축의 현재값 라벨이 겹치지 않게 위아래로 밀어낸다. */
+function spreadLabels(ys: number[], minGap: number, top: number, bottom: number): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < order.length; k++) order[k].y = Math.max(order[k].y, order[k - 1].y + minGap);
+  const over = order.length ? order[order.length - 1].y - bottom : 0;
+  if (over > 0) order.forEach((o) => (o.y -= over));
+  if (order.length && order[0].y < top) { const d = top - order[0].y; order.forEach((o) => (o.y += d)); }
+  const out: number[] = [];
+  order.forEach((o) => (out[o.i] = o.y));
+  return out;
+}
 
 export function PerfLineChart({
-  points, start = 0, look = "A", fill = false,
+  points, start = 0, fill = false,
 }: {
   points: PerfPoint[];
   /** 처음 보여줄 시작 인덱스 (기간 버튼) */
   start?: number;
-  look?: PerfLook;
   /** PC에서 높이를 화면 아래까지 늘리기 */
   fill?: boolean;
 }) {
   const [boxRef, W, H] = useChartSize(fill);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [hidden, setHidden] = useState<Record<SeriesKey, boolean>>({ value: false, invested: false, profit: look === "B" });
+  const [hidden, setHidden] = useState<Record<SeriesKey, boolean>>({ value: false, invested: false, profit: false });
   const gid = useId().replace(/:/g, "");
 
   const n = points.length;
-  const SERIES: { key: SeriesKey; label: string; color: string; width: number; dash?: string }[] = [
-    { key: "value", label: "평가액", color: C.blue, width: look === "C" ? 3 : 2.4 },
-    { key: "invested", label: "투자금", color: C.gray, width: 1.6, dash: "2 4" },
-    { key: "profit", label: "수익금", color: C.green, width: look === "C" ? 2.4 : 2 },
-  ];
   const shown = SERIES.filter((s) => !hidden[s.key]);
-  const split = look === "D"; // 수익금은 아래 칸에 따로
-  const topSeries = split ? shown.filter((s) => s.key !== "profit") : shown;
-  const showProfitPanel = split && !hidden.profit;
 
-  const PT = 12, PB = 26;
-  const PR = look === "C" ? 64 : 12;
-  // 왼쪽 여백은 눈금 글자 길이로 정하는데 눈금이 뷰에 의존하므로 넉넉한 고정값 사용
-  const PL = look === "C" ? 14 : 58;
+  const PT = 30, PB = 26, PL = 6, PR = 78;
   const plot = { left: PL, width: Math.max(1, W - PL - PR) };
+  const plotH = H - PT - PB;
   const { view, dragging, startDrag, reset, zoomed } = useXZoom(boxRef, n, start, plot, Math.min(5, Math.max(0, n - 1)));
   const [lo, hi] = view;
   const i0 = Math.max(0, Math.floor(lo)), i1 = Math.min(n - 1, Math.ceil(hi));
@@ -254,43 +252,24 @@ export function PerfLineChart({
 
   const sx = (i: number) => (hi - lo <= 0 ? PL + plot.width / 2 : PL + ((i - lo) / (hi - lo)) * plot.width);
 
-  // 칸 나누기 (D: 위 68% / 아래 32%)
-  const gap = 34;
-  const fullH = H - PT - PB;
-  const topH = showProfitPanel ? (fullH - gap) * 0.68 : fullH;
-  const botTop = PT + topH + gap, botH = fullH - topH - gap;
-
-  // 위 칸 Y축: 보이는 구간·계열에 맞춰 자동 맞춤
-  const yFit = (keys: SeriesKey[], count: number, zeroFloor: boolean) => {
-    const vals = vis.flatMap((p) => keys.map((k) => p[k]));
-    const rLo = vals.length ? Math.min(...vals) : 0;
-    const rHi = vals.length ? Math.max(...vals) : 1;
-    const pad = (rHi - rLo) * 0.06;
-    const l = zeroFloor && rLo >= 0 && rLo < (rHi - rLo) * 0.5 ? 0 : rLo - pad;
-    return niceScale(l, rHi + pad, count);
-  };
-  const ty = yFit(topSeries.map((s) => s.key), H > 400 ? 6 : W < 520 ? 4 : 5, true);
-  const syTop = (v: number) => PT + topH - ((v - ty.min) / (ty.max - ty.min || 1)) * topH;
-  const by = showProfitPanel ? yFit(["profit"], 3, true) : null;
-  const syBot = (v: number) => (by ? botTop + botH - ((v - by.min) / (by.max - by.min || 1)) * botH : 0);
-  const syOf = (k: SeriesKey) => (split && k === "profit" ? syBot : syTop);
+  // Y축: 보이는 구간·계열에 맞춰 자동 맞춤
+  const vals = vis.flatMap((p) => shown.map((s) => p[s.key]));
+  const rLo = vals.length ? Math.min(...vals) : 0;
+  const rHi = vals.length ? Math.max(...vals) : 1;
+  const pad = (rHi - rLo) * 0.06;
+  const yLo = rLo >= 0 && rLo < (rHi - rLo) * 0.5 ? 0 : rLo - pad;
+  const ty = niceScale(yLo, rHi + pad, H > 400 ? 6 : W < 520 ? 4 : 5);
+  const sy = (v: number) => PT + plotH - ((v - ty.min) / (ty.max - ty.min || 1)) * plotH;
 
   const idxs = vis.map((_, k) => i0 + k);
-  const xTicks = W ? pickXTicks(vis.map((p) => p.label), idxs, sx, W < 520 ? 56 : 72) : [];
+  const xTicks = W ? pickXTicks(vis.map((p) => p.label), idxs, sx, W < 520 ? 56 : 80) : [];
 
   // 화면 밖 한 점씩 더 그려서 가장자리가 끊기지 않게
   const d0 = Math.max(0, i0 - 1), d1 = Math.min(n - 1, i1 + 1);
-  const pathOf = (k: SeriesKey, from = d0, to = d1) => {
-    const sy = syOf(k);
+  const pathOf = (k: SeriesKey) => {
     const pts: [number, number][] = [];
-    for (let i = from; i <= to; i++) pts.push([sx(i), sy(points[i][k])]);
-    return smoothPath(pts);
-  };
-  const revPathOf = (k: SeriesKey) => {
-    const sy = syOf(k);
-    const pts: [number, number][] = [];
-    for (let i = d1; i >= d0; i--) pts.push([sx(i), sy(points[i][k])]);
-    return smoothPath(pts).replace(/^M/, "L");
+    for (let i = d0; i <= d1; i++) pts.push([sx(i), sy(points[i][k])]);
+    return linePath(pts);
   };
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
@@ -304,31 +283,42 @@ export function PerfLineChart({
   const prev = hoverIdx ? points[hoverIdx - 1] : null;
   const hx = hoverIdx !== null ? sx(hoverIdx) : 0;
   const tipLeft = hx > W * 0.55;
-  const last = points[n - 1];
-  const lastVisible = n > 0 && i1 === n - 1;
+  const last = n ? points[n - 1] : null;
 
-  // C: 끝값 라벨과 겹치는 오른쪽 눈금 글자는 숨김
-  const pillYs = look === "C" && lastVisible && last ? shown.map((s) => syTop(last[s.key])) : [];
-  const yAxis = (scale: { ticks: number[] }, sy: (v: number) => number, top: number, h: number) =>
-    scale.ticks.map((v) => {
-      const y = sy(v);
-      if (y < top - 0.5 || y > top + h + 0.5) return null;
-      return (
-        <g key={v}>
-          <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep}
-            strokeWidth={v === 0 ? 1.2 : 1} strokeDasharray={look === "C" && v !== 0 ? "2 4" : undefined} />
-          {look === "C" ? (pillYs.some((py) => Math.abs(py - y) < 14) ? null :
-            <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="start" style={NUM}>{fmtKShort(v)}</text>
-          ) : (
-            <text x={PL - 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="end" style={NUM}>{fmtKShort(v)}</text>
-          )}
-        </g>
-      );
-    });
+  // 보이는 구간의 평가액 최고/최저 (현재값 대비 %)
+  const hiLo = (() => {
+    if (!last || hidden.value || vis.length < 2) return null;
+    let iMax = i0, iMin = i0;
+    for (let i = i0; i <= i1; i++) {
+      if (points[i].value > points[iMax].value) iMax = i;
+      if (points[i].value < points[iMin].value) iMin = i;
+    }
+    const pct = (base: number) => (base ? ((last.value - base) / base) * 100 : 0);
+    return { iMax, iMin, maxPct: pct(points[iMax].value), minPct: pct(points[iMin].value) };
+  })();
+  const fmtPct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+
+  // 오른쪽 축의 현재값 라벨
+  const pillVals = last ? shown.map((s) => ({ s, v: last[s.key] })) : [];
+  const pillYs = spreadLabels(pillVals.map((p) => sy(p.v)), 20, PT, PT + plotH);
+
+  const hiLoLabel = (i: number, text: string, above: boolean) => {
+    const x = sx(i), y = sy(points[i].value);
+    if (x < PL - 1 || x > W - PR + 1) return null;
+    const w = text.length * 6.4 + 8;
+    const anchorX = Math.max(PL + w / 2, Math.min(W - PR - w / 2, x));
+    const ty2 = above ? y - 12 : y + 20;
+    return (
+      <g pointerEvents="none">
+        <path d={above ? `M${x - 4},${y - 8} L${x + 4},${y - 8} L${x},${y - 3} Z` : `M${x - 4},${y + 8} L${x + 4},${y + 8} L${x},${y + 3} Z`} fill={C.label} />
+        <text x={anchorX} y={ty2} fontSize={12} fill={C.label} textAnchor="middle" style={NUM}>{text}</text>
+      </g>
+    );
+  };
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 6, flexWrap: "wrap", alignItems: "center" }}>
         {SERIES.map((s) => {
           const off = hidden[s.key];
           return (
@@ -345,14 +335,9 @@ export function PerfLineChart({
             </button>
           );
         })}
-        {look === "B" && (
-          <span style={{ fontSize: 12, color: C.sec, marginLeft: 4 }}>
-            <span style={{ color: C.red }}>■</span> 수익 구간 <span style={{ color: C.blue, marginLeft: 6 }}>■</span> 손실 구간
-          </span>
-        )}
       </div>
       <div ref={boxRef} style={{ position: "relative", width: "100%", height: H }} title={HINT}>
-        {zoomed && <button type="button" style={RESET_STYLE} onClick={reset}>전체 보기</button>}
+        {zoomed && <button type="button" style={{ ...RESET_STYLE, right: PR + 6 }} onClick={reset}>전체 보기</button>}
         {W > 0 && (
           <svg width={W} height={H}
             style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: dragging ? "grabbing" : "crosshair" }}
@@ -362,103 +347,83 @@ export function PerfLineChart({
             onDoubleClick={reset}>
             <defs>
               <linearGradient id={`${gid}-v`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={C.blue} stopOpacity={look === "D" ? 0.26 : 0.16} />
+                <stop offset="0%" stopColor={C.blue} stopOpacity="0.10" />
                 <stop offset="100%" stopColor={C.blue} stopOpacity="0" />
               </linearGradient>
-              <clipPath id={`${gid}-top`}><rect x={PL} y={PT - 6} width={plot.width} height={topH + 12} /></clipPath>
-              <clipPath id={`${gid}-bot`}><rect x={PL} y={botTop - 6} width={plot.width} height={botH + 12} /></clipPath>
-              {look === "B" && n > 1 && (
-                <>
-                  <clipPath id={`${gid}-above`}>
-                    <path d={`${pathOf("invested")} L${sx(d1)},${PT - 10} L${sx(d0)},${PT - 10} Z`} />
-                  </clipPath>
-                  <clipPath id={`${gid}-below`}>
-                    <path d={`${pathOf("invested")} L${sx(d1)},${PT + topH + 10} L${sx(d0)},${PT + topH + 10} Z`} />
-                  </clipPath>
-                </>
-              )}
-              {showProfitPanel && (
-                <>
-                  <clipPath id={`${gid}-pos`}><rect x={PL} y={botTop - 6} width={plot.width} height={Math.max(0, syBot(0) - botTop + 6)} /></clipPath>
-                  <clipPath id={`${gid}-neg`}><rect x={PL} y={syBot(0)} width={plot.width} height={Math.max(0, botTop + botH - syBot(0) + 6)} /></clipPath>
-                </>
-              )}
+              <clipPath id={`${gid}-c`}><rect x={PL} y={PT - 4} width={plot.width} height={plotH + 8} /></clipPath>
             </defs>
 
-            {yAxis(ty, syTop, PT, topH)}
-            {showProfitPanel && by && (
-              <>
-                {yAxis(by, syBot, botTop, botH)}
-                <text x={PL} y={botTop - 14} fontSize={12} fontWeight={700} fill={C.sec}>수익금</text>
-              </>
-            )}
+            {/* 세로 눈금선 + X축 라벨 */}
             {xTicks.map(({ i, text }) => (
-              <text key={i} x={sx(i)} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
-                textAnchor={sx(i) < PL + 20 ? "start" : sx(i) > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
+              <g key={i}>
+                <line x1={sx(i)} x2={sx(i)} y1={PT} y2={PT + plotH} stroke={C.sep} strokeWidth="1" />
+                <text x={sx(i)} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
+                  textAnchor={sx(i) < PL + 20 ? "start" : sx(i) > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
+              </g>
             ))}
+            {/* 가로 눈금선 + 오른쪽 Y축 라벨 (현재값 라벨과 겹치면 숨김) */}
+            {ty.ticks.map((v) => {
+              const y = sy(v);
+              if (y < PT - 0.5 || y > PT + plotH + 0.5) return null;
+              return (
+                <g key={v}>
+                  <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth={v === 0 ? 1.2 : 1} />
+                  <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
+                  {!pillYs.some((py) => Math.abs(py - y) < 14) && (
+                    <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
+                  )}
+                </g>
+              );
+            })}
+            {/* 오른쪽 축선 / 아래 축선 */}
+            <line x1={W - PR} x2={W - PR} y1={PT} y2={PT + plotH} stroke={C.sep} strokeWidth="1" />
+            <line x1={PL} x2={W - PR} y1={PT + plotH} y2={PT + plotH} stroke={C.sep} strokeWidth="1" />
 
             {n > 1 && (
-              <g clipPath={`url(#${gid}-top)`}>
-                {/* 면 채우기 */}
-                {look === "B" && !hidden.value && !hidden.invested ? (
-                  <>
-                    <path d={`${pathOf("value")} ${revPathOf("invested")} Z`} fill={C.red} opacity="0.16" clipPath={`url(#${gid}-above)`} />
-                    <path d={`${pathOf("value")} ${revPathOf("invested")} Z`} fill={C.blue} opacity="0.18" clipPath={`url(#${gid}-below)`} />
-                  </>
-                ) : look !== "C" && !hidden.value ? (
-                  <path d={`${pathOf("value")} L${sx(d1).toFixed(1)},${PT + topH} L${sx(d0).toFixed(1)},${PT + topH} Z`} fill={`url(#${gid}-v)`} />
-                ) : null}
-                {topSeries.map((s) => (
+              <g clipPath={`url(#${gid}-c)`}>
+                {!hidden.value && (
+                  <path d={`${pathOf("value")} L${sx(d1).toFixed(1)},${PT + plotH} L${sx(d0).toFixed(1)},${PT + plotH} Z`} fill={`url(#${gid}-v)`} />
+                )}
+                {[...shown].reverse().map((s) => (
                   <path key={s.key} d={pathOf(s.key)} fill="none" stroke={s.color} strokeWidth={s.width}
                     strokeDasharray={s.dash || "none"} strokeLinejoin="round" strokeLinecap="round" />
                 ))}
               </g>
             )}
 
-            {showProfitPanel && n > 1 && (
-              <g clipPath={`url(#${gid}-bot)`}>
-                <path d={`${pathOf("profit")} L${sx(d1).toFixed(1)},${syBot(0)} L${sx(d0).toFixed(1)},${syBot(0)} Z`}
-                  fill={C.red} opacity="0.2" clipPath={`url(#${gid}-pos)`} />
-                <path d={`${pathOf("profit")} L${sx(d1).toFixed(1)},${syBot(0)} L${sx(d0).toFixed(1)},${syBot(0)} Z`}
-                  fill={C.blue} opacity="0.22" clipPath={`url(#${gid}-neg)`} />
-                <path d={pathOf("profit")} fill="none" stroke={last && last.profit >= 0 ? C.red : C.blue} strokeWidth="1.8" strokeLinejoin="round" />
-              </g>
-            )}
+            {/* 최고 / 최저 */}
+            {hiLo && hiLoLabel(hiLo.iMax, `최고 ${won(points[hiLo.iMax].value)} (${fmtPct(hiLo.maxPct)})`, true)}
+            {hiLo && hiLo.iMin !== hiLo.iMax && hiLoLabel(hiLo.iMin, `최저 ${won(points[hiLo.iMin].value)} (${fmtPct(hiLo.minPct)})`, false)}
 
-            {/* 끝점 */}
-            {lastVisible && last && shown.filter((s) => !s.dash).map((s) => {
-              const cy = syOf(s.key)(last[s.key]);
-              const col = split && s.key === "profit" ? (last.profit >= 0 ? C.red : C.blue) : s.color;
+            {/* 현재값 라벨 (오른쪽 축) */}
+            {pillVals.map(({ s, v }, k) => {
+              const ly = pillYs[k];
+              const ay = sy(v);
               return (
                 <g key={s.key}>
-                  <circle cx={sx(n - 1)} cy={cy} r="7" fill={col} opacity="0.16" />
-                  <circle cx={sx(n - 1)} cy={cy} r="3.4" fill={col} stroke={C.card} strokeWidth="1.5" />
+                  {i1 === n - 1 && Math.abs(ay - ly) > 1 && (
+                    <line x1={W - PR} x2={W - PR + 4} y1={ay} y2={ly} stroke={s.color} strokeWidth="1" />
+                  )}
+                  <path d={`M${W - PR},${ly} L${W - PR + 6},${ly - 9} L${W - 2},${ly - 9} L${W - 2},${ly + 9} L${W - PR + 6},${ly + 9} Z`} fill={s.color} />
+                  <text x={W - PR + 8 + (PR - 10) / 2 - 2} y={ly + 4} fontSize={11.5} fontWeight={700} fill="#fff" textAnchor="middle" style={NUM}>
+                    {fmtKShort(v)}
+                  </text>
                 </g>
               );
             })}
-            {/* C: 끝값 라벨 */}
-            {look === "C" && lastVisible && last && shown.map((s) => (
-              <g key={s.key}>
-                <rect x={W - PR + 4} y={syTop(last[s.key]) - 9} width={PR - 6} height={18} rx={9} fill={s.color} />
-                <text x={W - PR + 4 + (PR - 6) / 2} y={syTop(last[s.key]) + 4} fontSize={11} fontWeight={700} fill="#fff" textAnchor="middle" style={NUM}>
-                  {fmtKShort(last[s.key])}
-                </text>
-              </g>
-            ))}
 
             {hp && hoverIdx !== null && (
               <g pointerEvents="none">
-                <line x1={hx} x2={hx} y1={PT} y2={H - PB} stroke={C.sec} strokeWidth="1" strokeDasharray="3 3" />
+                <line x1={hx} x2={hx} y1={PT} y2={PT + plotH} stroke={C.sec} strokeWidth="1" strokeDasharray="3 3" />
                 {shown.map((s) => (
-                  <circle key={s.key} cx={hx} cy={syOf(s.key)(hp[s.key])} r="4"
-                    fill={split && s.key === "profit" ? (hp.profit >= 0 ? C.red : C.blue) : s.color} stroke={C.card} strokeWidth="1.5" />
+                  <circle key={s.key} cx={hx} cy={sy(hp[s.key])} r="4" fill={s.color} stroke={C.card} strokeWidth="1.5" />
                 ))}
               </g>
             )}
           </svg>
         )}
         {hp && (
-          <div style={{ ...TIP_STYLE, ...(tipLeft ? { right: W - hx + 12 } : { left: hx + 12 }) }}>
+          <div style={{ ...TIP_STYLE, top: PT + 4, ...(tipLeft ? { right: W - hx + 12 } : { left: hx + 12 }) }}>
             <div style={{ fontWeight: 700, color: C.label, marginBottom: 2 }}>{hp.label}</div>
             <div style={{ color: C.blue }}>평가액 <b>{won(hp.value)}</b>
               {prev && <span style={{ color: hp.value - prev.value >= 0 ? C.red : C.blue, marginLeft: 6 }}>({signedWon(hp.value - prev.value)})</span>}
@@ -480,7 +445,7 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
   const [boxRef, W, H] = useChartSize(fill);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const PT = 12, PB = 26, PR = 12, PL = 58;
+  const PT = 12, PB = 26, PR = 70, PL = 6;
   const n = bars.length;
   const plot = { left: PL, width: Math.max(1, W - PL - PR) };
   // 막대는 슬롯 단위: view [lo, hi]는 보이는 첫/마지막 막대 인덱스
@@ -527,7 +492,7 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
 
   return (
     <div ref={boxRef} style={{ position: "relative", width: "100%", height: H }} title={HINT}>
-      {zoomed && <button type="button" style={RESET_STYLE} onClick={reset}>전체 보기</button>}
+      {zoomed && <button type="button" style={{ ...RESET_STYLE, right: PR + 6 }} onClick={reset}>전체 보기</button>}
       {W > 0 && (
         <svg width={W} height={H}
           style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: dragging ? "grabbing" : "crosshair" }}
@@ -543,7 +508,8 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
             return (
               <g key={v}>
                 <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth="1" />
-                <text x={PL - 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="end" style={NUM}>{fmtKShort(v)}</text>
+                <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
+                <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
               </g>
             );
           })}
@@ -562,12 +528,16 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
             })}
           </g>
           <line x1={PL} x2={W - PR} y1={y0} y2={y0} stroke={C.sec} strokeWidth="1" />
+          <line x1={W - PR} x2={W - PR} y1={PT} y2={H - PB} stroke={C.sep} strokeWidth="1" />
           {xTicks.map(({ i, text }) => {
             const x = cx(i);
             if (x < PL || x > W - PR) return null;
             return (
-              <text key={i} x={x} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
+              <g key={i}>
+              <line x1={x} x2={x} y1={PT} y2={H - PB} stroke={C.sep} strokeWidth="1" />
+              <text x={x} y={H - 7} fontSize={AXIS_FONT} fill={C.sec}
                 textAnchor={x < PL + 20 ? "start" : x > W - PR - 20 ? "end" : "middle"} style={NUM}>{text}</text>
+              </g>
             );
           })}
         </svg>

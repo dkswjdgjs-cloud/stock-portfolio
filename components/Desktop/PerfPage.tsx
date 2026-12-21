@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { C, NUM } from "@/lib/glow-theme";
 import { fmtW, profitBars, type AggUnit, type PerfPoint } from "@/lib/tabletV2Helpers";
-import { PerfLineChart, ProfitBarChart, type PerfLook } from "./perfCharts";
+import { PerfLineChart, ProfitBarChart } from "./perfCharts";
 import { Segment } from "./ui";
 
 type PerfMode = "누적" | "년" | "월" | "일";
@@ -32,9 +32,8 @@ const INPUT_STYLE: React.CSSProperties = {
 };
 
 export default function PerfPage({
-  topLeft, perfDays, agg, totalInvested, onRefresh, look = "A",
+  topLeft, perfDays, agg, totalInvested, onRefresh,
 }: {
-  look?: PerfLook;
   topLeft: ReactNode;
   perfDays: PerfPoint[];
   agg: Record<AggUnit, () => PerfPoint[]>;
@@ -141,7 +140,7 @@ export default function PerfPage({
             성과 추이 데이터가 아직 없습니다.
           </div>
         ) : linePts ? (
-          <PerfLineChart key={chartKey} points={linePts} start={lineStart} fill look={look} />
+          <PerfLineChart key={chartKey} points={linePts} start={lineStart} fill />
         ) : bars ? (
           <ProfitBarChart key={chartKey} bars={bars} start={barStart} fill />
         ) : null}
