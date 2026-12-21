@@ -5,6 +5,10 @@ import type { PerfPoint, ProfitBar } from "@/lib/tabletV2Helpers";
 
 // ===== 공통 헬퍼 =====
 
+/** 그래프 위에 겹쳐 쓰는 숫자가 선과 섞이지 않도록 흰 테두리 */
+const HALO: CSSProperties = { paintOrder: "stroke", stroke: "var(--glow-card)", strokeWidth: 3, strokeLinejoin: "round" };
+const PILL_W = 64; // 현재값 라벨 폭
+
 function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement; p; p = p.parentElement) {
     const oy = getComputedStyle(p).overflowY;
@@ -268,13 +272,14 @@ export function PerfLineChart({
 }) {
   const [boxRef, W, H] = useChartSize(fill);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [over, setOver] = useState(false); // 마우스가 그래프 위에 있을 때만 숫자 표시
   const [hidden, setHidden] = useState<Record<SeriesKey, boolean>>({ value: false, invested: false, profit: false });
   const gid = useId().replace(/:/g, "");
 
   const n = points.length;
   const shown = SERIES.filter((s) => !hidden[s.key]);
 
-  const PT = 30, PB = 26, PL = 6, PR = 78;
+  const PT = 30, PB = 26, PL = 6, PR = 6; // 그래프를 오른쪽 끝까지 쓴다 (숫자는 마우스를 올렸을 때만 안쪽에 표시)
   const plot = { left: PL, width: Math.max(1, W - PL - PR) };
   const plotH = H - PT - PB;
   const { view, dragging, startDrag, reset, zoomed } = useXZoom(boxRef, n, start, plot, Math.min(5, Math.max(0, n - 1)));
@@ -312,6 +317,7 @@ export function PerfLineChart({
   };
 
   const hp = hoverIdx !== null && !dragging ? points[hoverIdx] : null;
+  const showNums = over || dragging;
   const prev = hoverIdx ? points[hoverIdx - 1] : null;
   const hx = hoverIdx !== null ? sx(hoverIdx) : 0;
   const tipLeft = hx > W * 0.55;
@@ -375,7 +381,8 @@ export function PerfLineChart({
             style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: dragging ? "grabbing" : "crosshair" }}
             onPointerMove={onPointerMove}
             onPointerDown={(e) => { if (startDrag(e)) setHoverIdx(null); else onPointerMove(e); }}
-            onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") setOver(true); }}
+            onPointerLeave={(e) => { if (e.pointerType === "mouse") { setHoverIdx(null); setOver(false); } }}
             onDoubleClick={reset}>
             <defs>
               <linearGradient id={`${gid}-v`} x1="0" y1="0" x2="0" y2="1">
@@ -400,9 +407,8 @@ export function PerfLineChart({
               return (
                 <g key={v}>
                   <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth={v === 0 ? 1.2 : 1} opacity={v === 0 ? 1 : GRID_OPACITY} />
-                  <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
-                  {!pillYs.some((py) => Math.abs(py - y) < 14) && (
-                    <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
+                  {showNums && !pillYs.some((py) => Math.abs(py - y) < 14) && (
+                    <text x={W - PR - 4} y={y - 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="end" style={{ ...NUM, ...HALO }}>{fmtKShort(v)}</text>
                   )}
                 </g>
               );
@@ -428,16 +434,13 @@ export function PerfLineChart({
             {hiLo && hiLo.iMin !== hiLo.iMax && hiLoLabel(hiLo.iMin, `최저 ${won(points[hiLo.iMin].value)} (${fmtPct(hiLo.minPct)})`, false)}
 
             {/* 현재값 라벨 (오른쪽 축) */}
-            {pillVals.map(({ s, v }, k) => {
+            {showNums && pillVals.map(({ s, v }, k) => {
               const ly = pillYs[k];
-              const ay = sy(v);
+              const R = W - PR, L = R - PILL_W;
               return (
-                <g key={s.key}>
-                  {i1 === n - 1 && Math.abs(ay - ly) > 1 && (
-                    <line x1={W - PR} x2={W - PR + 4} y1={ay} y2={ly} stroke={s.color} strokeWidth="1" />
-                  )}
-                  <path d={`M${W - PR},${ly} L${W - PR + 6},${ly - 9} L${W - 2},${ly - 9} L${W - 2},${ly + 9} L${W - PR + 6},${ly + 9} Z`} fill={s.color} />
-                  <text x={W - PR + 8 + (PR - 10) / 2 - 2} y={ly + 4} fontSize={11.5} fontWeight={700} fill={s.key === "value" ? C.card : "#fff"} textAnchor="middle" style={NUM}>
+                <g key={s.key} pointerEvents="none">
+                  <path d={`M${L},${ly} L${L + 6},${ly - 9} L${R},${ly - 9} L${R},${ly + 9} L${L + 6},${ly + 9} Z`} fill={s.color} />
+                  <text x={L + 3 + PILL_W / 2} y={ly + 4} fontSize={11.5} fontWeight={700} fill={s.key === "value" ? C.card : "#fff"} textAnchor="middle" style={NUM}>
                     {fmtKShort(v)}
                   </text>
                 </g>
@@ -476,8 +479,9 @@ export function PerfLineChart({
 export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: ProfitBar[]; start?: number; fill?: boolean }) {
   const [boxRef, W, H] = useChartSize(fill);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [over, setOver] = useState(false); // 마우스가 그래프 위에 있을 때만 숫자 표시
 
-  const PT = 12, PB = 26, PR = 70, PL = 6;
+  const PT = 12, PB = 26, PR = 6, PL = 6;
   const n = bars.length;
   const plot = { left: PL, width: Math.max(1, W - PL - PR) };
   // 막대는 슬롯 단위: view [lo, hi]는 보이는 첫/마지막 막대 인덱스
@@ -530,7 +534,8 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
           style={{ display: "block", userSelect: "none", touchAction: "pan-y", cursor: dragging ? "grabbing" : "crosshair" }}
           onPointerMove={onPointerMove}
           onPointerDown={(e) => { if (startDrag(e)) setHoverIdx(null); else onPointerMove(e); }}
-          onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
+          onPointerEnter={(e) => { if (e.pointerType === "mouse") setOver(true); }}
+            onPointerLeave={(e) => { if (e.pointerType === "mouse") { setHoverIdx(null); setOver(false); } }}
           onDoubleClick={reset}>
           <defs>
             <clipPath id={cid}><rect x={PL} y={PT} width={plot.width} height={H - PT - PB} /></clipPath>
@@ -540,8 +545,9 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
             return (
               <g key={v}>
                 <line x1={PL} x2={W - PR} y1={y} y2={y} stroke={C.sep} strokeWidth="1" opacity={GRID_OPACITY} />
-                <line x1={W - PR} x2={W - PR + 4} y1={y} y2={y} stroke={C.sec} strokeWidth="1" />
-                <text x={W - PR + 8} y={y + 4} fontSize={AXIS_FONT} fill={C.sec} style={NUM}>{fmtKShort(v)}</text>
+                {(over || dragging) && (
+                  <text x={W - PR - 4} y={y - 4} fontSize={AXIS_FONT} fill={C.sec} textAnchor="end" style={{ ...NUM, ...HALO }}>{fmtKShort(v)}</text>
+                )}
               </g>
             );
           })}
