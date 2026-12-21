@@ -16,7 +16,7 @@ function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
 /**
  * 차트 박스의 실제 폭과 높이(px).
  * 폭은 부모를 따라가고, PC(768px 이상)에서 fill이면 차트 카드 아래 끝을
- * 왼쪽 사이드바 종목 목록(현금성 자산 칸) 아래 끝에 맞춘다. 목록이 없으면 화면 바닥 근처까지.
+ * 왼쪽 사이드바 종목 목록(현금성 자산 칸) 아래 끝보다 종목 한 칸만큼 더 아래에 맞춘다. 목록이 없으면 화면 바닥 근처까지.
  */
 function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, number, number] {
   const ref = useRef<HTMLDivElement>(null);
@@ -37,7 +37,10 @@ function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, n
         const list = document.querySelector<HTMLElement>("[data-glow-list]");
         const top = staticTop(el, "top");
         if (list && list.offsetParent) {
-          h = staticTop(list, "bottom") - top - CARD_PAD;
+          // 목록 아래 끝 + 종목 한 칸 높이만큼 더
+          const row = list.firstElementChild as HTMLElement | null;
+          const rowH = row ? row.getBoundingClientRect().height : 0;
+          h = staticTop(list, "bottom") + rowH - top - CARD_PAD;
         } else {
           const sp = scrollParentOf(el);
           const spH = sp ? sp.clientHeight : window.innerHeight;
