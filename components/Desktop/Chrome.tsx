@@ -5,8 +5,8 @@ import { ACCT_LIST } from "@/lib/tabletV2Helpers";
 
 export type ThemeMode = "auto" | "light" | "dark";
 
-/** 어떤 모니터에서도 시안(1440px)과 같은 비율이 되도록 전체 폭을 고정하고 가운데 정렬 */
-export const MAX_W = 1440;
+/** PC 화면 기준 폭. 화면을 이 폭 기준으로 모니터에 맞춰 확대·축소한다 (1440→1520으로 글자를 약 5% 작게) */
+export const MAX_W = 1520;
 // 헤더·탭의 좌우 여백: 화면이 MAX_W보다 넓으면 본문과 같은 위치에서 시작하도록 늘린다
 const SIDE_PAD = `max(24px, calc((100% - ${MAX_W}px) / 2 + 24px))`;
 
@@ -131,7 +131,7 @@ export function AcctNav({ value, onChange, amounts, horizontal }: {
     );
   }
   return (
-    <aside style={{ width: 176, flexShrink: 0, padding: "22px 10px", overflowY: "auto", background: C.bgGrouped }}>
+    <aside style={{ width: 248, flexShrink: 0, padding: "22px 10px", overflowY: "auto", background: C.bgGrouped }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 12px", marginBottom: 10, fontSize: 15, fontWeight: 700 }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill={C.label}><rect x="3" y="3" width="8" height="8" rx="1.5" /><rect x="13" y="3" width="8" height="8" rx="1.5" /><rect x="3" y="13" width="8" height="8" rx="1.5" /><rect x="13" y="13" width="8" height="8" rx="1.5" /></svg>
         내 계좌

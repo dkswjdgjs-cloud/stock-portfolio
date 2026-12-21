@@ -171,11 +171,11 @@ export default function Sidebar({
   return (
     <aside
       style={{
-        width: open ? (fullWidth ? "100%" : 340) : 0, flexShrink: 0, overflow: "hidden",
+        width: open ? (fullWidth ? "100%" : 332) : 0, flexShrink: 0, overflow: "hidden",
         background: C.bgSidebar, borderLeft: open && !fullWidth ? `1px solid ${C.line}` : "none",
         transition: fullWidth ? "none" : "width .3s cubic-bezier(.32,.72,.25,1)",
       }}>
-      <div style={{ width: fullWidth ? "100%" : 340, height: "100%", overflowY: "auto", padding: "20px 14px 24px", boxSizing: "border-box" }}>
+      <div style={{ width: fullWidth ? "100%" : 332, height: "100%", overflowY: "auto", padding: "20px 14px 24px", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "0 4px" }}>
           {isSearching ? (
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>검색 결과</h2>
