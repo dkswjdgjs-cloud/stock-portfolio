@@ -1,5 +1,5 @@
 ﻿"use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./glow-tokens.css";
 import { C, FONT } from "@/lib/glow-theme";
 import { ACCT_LIST, buildView, buildLiveAccts, holdingOf, type MockStock } from "@/lib/tabletV2Helpers";
@@ -26,6 +26,22 @@ function useIsPhone(): boolean {
   return isPhone;
 }
 
+// PC 화면 배율: 시안(가로 1440px) 화면을 통째로 모니터 폭에 맞춰 확대·축소한다.
+// 그래서 어떤 해상도에서도 시안과 같은 비율로 보인다. 휴대폰(767px 이하)은 1.
+function usePageScale(): number {
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const update = () => {
+      const w = document.documentElement.clientWidth || window.innerWidth;
+      setScale(w >= 768 ? w / MAX_W : 1);
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return scale;
+}
+
 const MOBILE_TABS = [
   { label: "종목", view: "list" as const, page: -1 },
   { label: "포트폴리오", view: "main" as const, page: 0 },
@@ -36,6 +52,7 @@ const MOBILE_BAR_H = 56;
 
 export default function DesktopPage() {
   const isPhone = useIsPhone();
+  const scale = usePageScale();
   // 휴대폰에서는 종목 목록과 본문을 한 번에 하나만 보여준다
   const [mView, setMView] = useState<"list" | "main">("list");
   const [tab, setTab] = useState("시세");
@@ -288,7 +305,8 @@ export default function DesktopPage() {
       className="glow-v2"
       data-theme={themeAttr}
       style={{
-        height: "100dvh", display: "flex", flexDirection: "column", overflow: "hidden",
+        height: scale === 1 ? "100dvh" : `calc(100dvh / ${scale})`, zoom: scale === 1 ? undefined : scale,
+        display: "flex", flexDirection: "column", overflow: "hidden",
         fontFamily: FONT, background: C.bgGrouped, color: C.label, fontWeight: 500,
         letterSpacing: "-0.02em",
         paddingBottom: isPhone && !sel ? `calc(${MOBILE_BAR_H}px + env(safe-area-inset-bottom))` : 0,

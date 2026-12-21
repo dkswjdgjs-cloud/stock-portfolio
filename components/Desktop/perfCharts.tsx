@@ -14,6 +14,17 @@ function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
 }
 
 /**
+ * 화면 배율(PC는 시안 1440px 화면을 통째로 확대·축소한다).
+ * 마우스 좌표·getBoundingClientRect 값은 배율이 곱해진 값이라 이걸로 나눠 CSS px로 바꾼다.
+ */
+function zoomOf(el: Element | null): number {
+  const root = el?.closest(".glow-v2");
+  if (!(root instanceof HTMLElement) || !root.offsetWidth) return 1;
+  const z = root.getBoundingClientRect().width / root.offsetWidth;
+  return z > 0 && Number.isFinite(z) ? z : 1;
+}
+
+/**
  * 차트 박스의 실제 폭과 높이(px).
  * 폭은 부모를 따라가고, PC(768px 이상)에서 fill이면 차트 카드 아래 끝을
  * 왼쪽 사이드바 종목 목록(현금성 자산 칸) 아래 끝보다 종목 한 칸만큼 더 아래에 맞춘다. 목록이 없으면 화면 바닥 근처까지.
@@ -28,10 +39,10 @@ function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, n
     // 스크롤과 무관한 위치(스크롤 영역 맨 위 기준)
     const staticTop = (node: HTMLElement, edge: "top" | "bottom") => {
       const sp = scrollParentOf(node);
-      return node.getBoundingClientRect()[edge] + (sp ? sp.scrollTop : window.scrollY);
+      return node.getBoundingClientRect()[edge] / zoomOf(node) + (sp ? sp.scrollTop : window.scrollY);
     };
     const update = () => {
-      const w = Math.round(el.getBoundingClientRect().width);
+      const w = el.offsetWidth;
       let h = w < 520 ? 230 : 290;
       if (fill && window.innerWidth >= 768) {
         const list = document.querySelector<HTMLElement>("[data-glow-list]");
@@ -39,12 +50,12 @@ function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, n
         if (list && list.offsetParent) {
           // 목록 아래 끝 + 종목 한 칸 높이만큼 더
           const row = list.firstElementChild as HTMLElement | null;
-          const rowH = row ? row.getBoundingClientRect().height : 0;
+          const rowH = row ? row.offsetHeight : 0;
           h = staticTop(list, "bottom") + rowH - top - CARD_PAD;
         } else {
           const sp = scrollParentOf(el);
-          const spH = sp ? sp.clientHeight : window.innerHeight;
-          const spTop = sp ? sp.getBoundingClientRect().top : 0;
+          const spH = sp ? sp.clientHeight : window.innerHeight / zoomOf(el);
+          const spTop = sp ? sp.getBoundingClientRect().top / zoomOf(sp) : 0;
           h = spH + spTop - top - CARD_PAD - 44;
         }
         h = Math.round(Math.max(290, Math.min(1400, h)));
@@ -163,7 +174,7 @@ function useXZoom(
     const onWheel = (e: WheelEvent) => {
       const { view: [lo, hi], plot: p } = live.current;
       const r = el.getBoundingClientRect();
-      const x = e.clientX - r.left;
+      const x = (e.clientX - r.left) / zoomOf(el);
       if (x < p.left || x > p.left + p.width) return;
       e.preventDefault();
       const frac = (x - p.left) / p.width;
@@ -178,10 +189,11 @@ function useXZoom(
   const startDrag = (e: RPointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return false;
     const x0 = e.clientX;
+    const z = zoomOf(e.currentTarget);
     const [lo0, hi0] = live.current.view;
     let moved = false;
     const onMove = (ev: PointerEvent) => {
-      const dx = ev.clientX - x0;
+      const dx = (ev.clientX - x0) / z;
       if (!moved && Math.abs(dx) < 3) return;
       if (!moved) { moved = true; setDragging(true); }
       const d = -(dx / live.current.plot.width) * (hi0 - lo0);
@@ -295,7 +307,7 @@ export function PerfLineChart({
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (!n || dragging) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - r.left - PL) / plot.width));
+    const frac = Math.max(0, Math.min(1, ((e.clientX - r.left) / zoomOf(e.currentTarget) - PL) / plot.width));
     setHoverIdx(Math.max(0, Math.min(n - 1, Math.round(lo + frac * (hi - lo)))));
   };
 
@@ -500,7 +512,7 @@ export function ProfitBarChart({ bars, start = 0, fill = false }: { bars: Profit
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (!n || dragging) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const i = Math.floor(lo + (e.clientX - r.left - PL) / slot);
+    const i = Math.floor(lo + ((e.clientX - r.left) / zoomOf(e.currentTarget) - PL) / slot);
     setHoverIdx(Math.max(i0, Math.min(i1, i)));
   };
 

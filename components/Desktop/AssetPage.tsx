@@ -429,7 +429,7 @@ export default function AssetPage({
       {showAddForm && (
         <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
           onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(false); setEditId(null); setForm(INIT_FORM()); setSaveErr(''); } }}>
-          <div style={{ background: C.card, borderRadius: 18, width: "100%", maxWidth: 560, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+          <div style={{ background: C.card, borderRadius: 18, width: "100%", maxWidth: 560, maxHeight: "90%", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
             <div style={{ padding: "22px 24px 0", borderBottom: `1px solid ${C.sep}` }}>
               <h2 style={{ margin: "0 0 14px", fontSize: 20, fontWeight: 700 }}>{editId ? "거래 수정" : "거래 추가"}</h2>
               {!editId && (
