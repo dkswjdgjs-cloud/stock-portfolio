@@ -79,9 +79,16 @@
 .glow-v2 [data-card] { border: 1px solid var(--glow-line); }
 .glow-v2 button, .glow-v2 input, .glow-v2 select { font-family: inherit; }
 
-.glow-v2 ::-webkit-scrollbar { width: 6px; }
-.glow-v2 ::-webkit-scrollbar-thumb { background: var(--glow-ter); border-radius: 3px; }
-.glow-v2 ::-webkit-scrollbar-track { background: transparent; }
+/* 스크롤 막대: 평소엔 숨기고, 그 영역에 마우스를 올렸을 때만 보인다 */
+.glow-v2 ::-webkit-scrollbar { width: 6px; height: 6px; }
+.glow-v2 * { --glow-sb: transparent; }
+.glow-v2 *:hover { --glow-sb: var(--glow-ter); }
+.glow-v2 ::-webkit-scrollbar-thumb { background: var(--glow-sb); border-radius: 3px; }
+.glow-v2 ::-webkit-scrollbar-track, .glow-v2 ::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  .glow-v2 * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .glow-v2 *:hover { scrollbar-color: var(--glow-ter) transparent; }
+}
 
 /* ===== 휴대폰 (폭 767px 이하) — 데스크탑 레이아웃을 한 줄로 접는다 ===== */
 @media (max-width: 767px) {
