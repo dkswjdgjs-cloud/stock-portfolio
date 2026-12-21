@@ -52,10 +52,10 @@ function useChartSize(fill: boolean): [React.RefObject<HTMLDivElement | null>, n
         const list = document.querySelector<HTMLElement>("[data-glow-list]");
         const top = staticTop(el, "top");
         if (list && list.offsetParent) {
-          // 목록 아래 끝 + 종목 두 칸 높이만큼 더 (그래프를 크게)
+          // 목록 아래 끝 + 종목 한 칸 높이만큼 더
           const row = list.firstElementChild as HTMLElement | null;
           const rowH = row ? row.offsetHeight : 0;
-          h = staticTop(list, "bottom") + rowH * 2 - top - CARD_PAD;
+          h = staticTop(list, "bottom") + rowH - top - CARD_PAD;
         } else {
           const sp = scrollParentOf(el);
           const spH = sp ? sp.clientHeight : window.innerHeight / zoomOf(el);
