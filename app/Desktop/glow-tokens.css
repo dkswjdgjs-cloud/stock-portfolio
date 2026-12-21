@@ -94,6 +94,13 @@
   .glow-v2 [data-m="donut"] { align-self: center !important; }
   .glow-v2 [data-m="price"] { font-size: 30px !important; }
   .glow-v2 [data-m="hidecol"] { display: none !important; }
+  /* 휴대폰은 글씨를 PC보다 한 단계 얇게 (화면 안 굵기 지정을 일괄로 낮춘다) */
+  .glow-v2 { font-weight: 400 !important; }
+  .glow-v2 [style*="font-weight: 800"] { font-weight: 700 !important; }
+  .glow-v2 [style*="font-weight: 700"] { font-weight: 600 !important; }
+  .glow-v2 [style*="font-weight: 650"] { font-weight: 550 !important; }
+  .glow-v2 [style*="font-weight: 600"] { font-weight: 500 !important; }
+  .glow-v2 [style*="font-weight: 500"] { font-weight: 400 !important; }
   /* 거래 내역: 계좌·수량 열을 숨기고 남은 열을 좁힌다 */
   .glow-v2 [data-m="trow"], .glow-v2 [data-m="trow0"] { grid-template-columns: 90px minmax(0, 1fr) 44px 78px 56px !important; column-gap: 6px !important; }
   .glow-v2 [data-m="trow"] { padding-left: 16px !important; padding-right: 16px !important; }
