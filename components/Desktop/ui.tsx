@@ -36,7 +36,7 @@ export function Segment({
             fontFamily: FONT, fontWeight: value === it ? 600 : 500, cursor: "pointer",
             background: value === it ? C.card : "transparent",
             boxShadow: value === it ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-            color: C.label, transition: "all .15s",
+            color: C.label, transition: "all .15s", whiteSpace: "nowrap",
           }}>
           {it}
         </button>
