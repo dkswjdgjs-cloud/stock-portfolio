@@ -1,31 +1,30 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { C, FONT, NUM } from "@/lib/glow-theme";
+import { C, NUM } from "@/lib/glow-theme";
 import { dailyChangeColor, fmtAvg, fmtDailyChangeFull, fmtN, fmtPlFull, fmtPrice, fmtW, holdingOf, type MockStock, type PortfolioView } from "@/lib/tabletV2Helpers";
 import { type FavEntry } from "@/lib/tabletV2Favorites";
-import { AcctDropdown, HeaderMenu, Segment, StarButton } from "./ui";
+import { Segment, StarButton, StockLogo } from "./ui";
+
+// 오른쪽 종목 패널 (네이버 증권 오른쪽 '보유 종목' 패널 스타일)
+// 보유 종목 / 즐겨찾기 / 검색 결과를 보여준다. 계좌 선택과 검색창은 화면 틀(Chrome.tsx)로 옮김.
 
 export default function Sidebar({
-  open, view, tab, onTab, acctSel, onAcct, selected, onPick, onHome,
-  query, onQuery, listMode, onListMode, favs, onToggleFav, favStocks, rtConnected, onCashEdit, fullWidth = false,
+  open, view, tab, onTab, acctSel, selected, onPick,
+  query, listMode, onListMode, favs, onToggleFav, favStocks, onCashEdit, fullWidth = false,
 }: {
   open: boolean;
   view: PortfolioView;
   tab: string;
   onTab: (t: string) => void;
   acctSel: string;
-  onAcct: (a: string) => void;
   selected: string | null;
   onPick: (id: string) => void;
-  onHome: () => void;
   query: string;
-  onQuery: (q: string) => void;
   listMode: string;
   onListMode: (m: string) => void;
   favs: FavEntry[];
   onToggleFav: (s: MockStock) => void;
   favStocks: MockStock[];
-  rtConnected: boolean;
   onCashEdit?: (acct: string, current: number) => void;
   /** 휴대폰: 화면 전체 너비로 표시 */
   fullWidth?: boolean;
@@ -76,15 +75,15 @@ export default function Sidebar({
     return (
       <div key={s.id} onClick={() => onPick(s.id)}
         style={{
-          display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", cursor: "pointer",
-          borderTop: idx ? `0.5px solid ${C.sep}` : "none",
+          display: "flex", alignItems: "center", gap: 10, padding: "10px 8px", cursor: "pointer", borderRadius: 10,
           background: selected === s.id ? "var(--glow-selected)" : "transparent",
           transition: "background .15s",
         }}>
-        {opts.showStar && <StarButton active={isFav(s.code)} onClick={() => onToggleFav(s)} size={20} />}
+        {opts.showStar && <StarButton active={isFav(s.code)} onClick={() => onToggleFav(s)} size={18} />}
+        <StockLogo name={s.name} color={s.color} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</p>
-          <p style={{ ...NUM, margin: "1px 0 0", fontSize: 13, color: C.sec }}>
+          <p style={{ margin: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</p>
+          <p style={{ ...NUM, margin: "1px 0 0", fontSize: 12, fontWeight: 500, color: C.ter, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {opts.subType === "holding" && h
               ? (tab === "시세" ? `평균 ${fmtAvg(s, h.avg)}` : `${fmtN(h.qty)}주 보유`)
               : `${s.code} · ${s.market}`}
@@ -92,23 +91,21 @@ export default function Sidebar({
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
           {s.price > 0 ? (
-            <p style={{ ...NUM, margin: 0, fontSize: 17, fontWeight: 600 }}>
+            <p style={{ ...NUM, margin: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
               {opts.subType === "holding" && h && tab === "평가" ? fmtW(h.value) : fmtPrice(s)}
             </p>
           ) : (
             <p style={{ ...NUM, margin: 0, fontSize: 13, color: C.ter }}>시세 조회</p>
           )}
-          <div style={{ marginTop: 3, height: 27, display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
-            {opts.subType === "holding" && h && tab === "평가" ? (
-              <span style={{ ...NUM, fontSize: 15, fontWeight: 600, color: h.pl >= 0 ? C.red : C.blue }}>
-                {fmtPlFull(h.pl, h.plPct)}
-              </span>
-            ) : (
-              <span style={{ ...NUM, fontSize: 15, fontWeight: 600, color: dailyChangeColor(s) }}>
-                {fmtDailyChangeFull(s)}
-              </span>
-            )}
-          </div>
+          {opts.subType === "holding" && h && tab === "평가" ? (
+            <p style={{ ...NUM, margin: "1px 0 0", fontSize: 12.5, fontWeight: 600, color: h.pl >= 0 ? C.red : C.blue }}>
+              {fmtPlFull(h.pl, h.plPct)}
+            </p>
+          ) : s.price > 0 ? (
+            <p style={{ ...NUM, margin: "1px 0 0", fontSize: 12.5, fontWeight: 600, color: dailyChangeColor(s) }}>
+              {fmtDailyChangeFull(s)}
+            </p>
+          ) : null}
         </div>
       </div>
     );
@@ -144,17 +141,18 @@ export default function Sidebar({
       <>
         {view.rows.map(({ stock: s }, i) => renderRow(s, i, { subType: "holding" }))}
         {(view.cash > 0 || acctSel !== "전체") && (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", borderTop: `0.5px solid ${C.sep}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 8px 10px", marginTop: 6, borderTop: `1px solid ${C.line}` }}>
+            <div style={{ width: 34, height: 34, borderRadius: "50%", background: C.accent, color: "#fff", display: "grid", placeItems: "center", fontSize: 14, fontWeight: 800, flexShrink: 0 }}>₩</div>
             <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>현금성 자산</p>
-              <p style={{ margin: "1px 0 0", fontSize: 13, color: C.sec }}>예수금</p>
+              <p style={{ margin: 0, fontSize: 15, fontWeight: 650 }}>현금성 자산</p>
+              <p style={{ margin: "1px 0 0", fontSize: 12, fontWeight: 500, color: C.ter }}>예수금</p>
             </div>
-            <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: 10 }}>
-              <p style={{ ...NUM, margin: 0, fontSize: 17, fontWeight: 600 }}>{fmtW(view.cash)}</p>
+            <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: 8 }}>
+              <p style={{ ...NUM, margin: 0, fontSize: 15, fontWeight: 700 }}>{Math.round(view.cash).toLocaleString("ko-KR")}원</p>
               {acctSel !== "전체" && onCashEdit && (
                 <button
                   onClick={() => onCashEdit(acctSel, view.cash)}
-                  style={{ fontSize: 13, padding: "4px 10px", borderRadius: 8, border: `1px solid ${C.sep}`, background: C.fill, color: C.sec, cursor: "pointer", flexShrink: 0 }}>
+                  style={{ fontSize: 12, fontWeight: 600, padding: "4px 9px", borderRadius: 8, border: `1px solid ${C.line}`, background: C.card, color: C.sec, cursor: "pointer", flexShrink: 0 }}>
                   수정
                 </button>
               )}
@@ -165,73 +163,45 @@ export default function Sidebar({
     );
   }
 
-  const listLabel = isSearching ? `검색 결과 · ${searchResults.length}개`
-    : listMode === "즐겨찾기" ? `즐겨찾기 · ${allStocks.filter((s) => isFav(s.code)).length}개`
-    : null;
+  const favCount = allStocks.filter((s) => isFav(s.code)).length;
+  const countLabel = isSearching ? `${searchResults.length}개`
+    : listMode === "즐겨찾기" ? `${favCount}종목`
+    : `${view.rows.length}종목`;
 
   return (
     <aside
       style={{
-        width: open ? (fullWidth ? "100%" : 375) : 0, flexShrink: 0, overflow: "hidden",
-        background: C.bgSidebar, borderRight: open ? `0.5px solid ${C.sep}` : "none",
-        transition: fullWidth ? "none" : "width .34s cubic-bezier(.32,.72,.25,1)",
+        width: open ? (fullWidth ? "100%" : 340) : 0, flexShrink: 0, overflow: "hidden",
+        background: C.bgSidebar, borderLeft: open && !fullWidth ? `1px solid ${C.line}` : "none",
+        transition: fullWidth ? "none" : "width .3s cubic-bezier(.32,.72,.25,1)",
       }}>
-      <div style={{ width: fullWidth ? "100%" : 375, height: "100%", overflowY: "auto", padding: "20px 16px 24px", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <h1 style={{ margin: 0, fontSize: 34, fontWeight: 700, letterSpacing: "-0.026em", cursor: "pointer" }}
-            onClick={() => { onHome(); onListMode("보유"); onQuery(""); }}>
-            GLOW
-          </h1>
-          <HeaderMenu listMode={listMode} onMode={(m) => { onListMode(m); onPick(""); onQuery(""); }} />
-        </div>
-
-        {/* 검색 입력 */}
-        <div style={{ display: "flex", alignItems: "center", gap: 7, background: C.search, borderRadius: 10, padding: "8px 10px", marginBottom: 14 }}>
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-            <circle cx="6.8" cy="6.8" r="5.3" stroke="rgba(60,60,67,0.6)" strokeWidth="1.6" />
-            <path d="M11 11l3.6 3.6" stroke="rgba(60,60,67,0.6)" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-          <input
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            placeholder="종목명 · 코드 검색"
-            style={{
-              flex: 1, border: "none", outline: "none", background: "transparent",
-              fontSize: 17, fontFamily: FONT, color: C.label, minWidth: 0,
-            }}
-          />
-          {isSearching && (
-            <button onClick={() => onQuery("")}
-              style={{ border: "none", background: "rgba(60,60,67,0.3)", color: "#fff", width: 18, height: 18, borderRadius: "50%", fontSize: 12, lineHeight: 1, cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0 }}>✕</button>
+      <div style={{ width: fullWidth ? "100%" : 340, height: "100%", overflowY: "auto", padding: "20px 14px 24px", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "0 4px" }}>
+          {isSearching ? (
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>검색 결과</h2>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              {["보유", "즐겨찾기"].map((m) => (
+                <button key={m} onClick={() => { onListMode(m); onPick(""); }}
+                  style={{
+                    border: "none", background: "transparent", padding: 0, cursor: "pointer",
+                    fontSize: 18, fontWeight: listMode === m ? 700 : 600, color: listMode === m ? C.label : C.ter,
+                  }}>
+                  {m === "보유" ? "보유 종목" : "즐겨찾기"}
+                </button>
+              ))}
+            </div>
           )}
+          {!isSearching && listMode === "보유" && <Segment compact items={["시세", "평가"]} value={tab} onChange={onTab} />}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, fontWeight: 500, color: C.sec, margin: "14px 4px 6px" }}>
+          <span>{isSearching ? `'${query.trim()}'` : listMode === "보유" ? "평가금 순" : "추가한 순"}{acctSel !== "전체" && !isSearching && listMode === "보유" ? ` · ${acctSel}` : ""}</span>
+          <span style={{ color: C.ter }}>{countLabel}</span>
         </div>
 
-        {/* 시세/평가 + 계좌 드롭다운 (보유 모드에서만) */}
-        {!isSearching && listMode === "보유" && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <Segment compact items={["시세", "평가"]} value={tab} onChange={onTab} />
-            <AcctDropdown value={acctSel} onChange={onAcct} />
-          </div>
-        )}
-
-        {/* 모드 라벨 */}
-        {listLabel && (
-          <div style={{ margin: "0 4px 10px" }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: C.sec }}>{listLabel}</span>
-          </div>
-        )}
-
-        <div data-glow-list style={{ background: C.card, borderRadius: 10, overflow: "hidden" }}>
+        <div data-glow-list>
           {listBody}
         </div>
-
-        <p style={{ margin: "14px 0 0", fontSize: 13, color: C.ter, textAlign: "center" }}>
-          GLOW · KIS 실시간 시세{" "}
-          <span style={{
-            display: "inline-block", width: 7, height: 7, borderRadius: "50%",
-            background: rtConnected ? C.green : C.red, marginLeft: 2, marginBottom: -0.5,
-          }} title={rtConnected ? "실시간 연결됨" : "실시간 연결 안 됨"} />
-        </p>
       </div>
     </aside>
   );

@@ -108,9 +108,9 @@ export default function StockDetail({
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 8 }}>
         {topLeft}
         <button onClick={onBack}
-          style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "none", background: "transparent", color: C.blue, fontSize: 17, fontFamily: "inherit", cursor: "pointer", padding: "4px 0" }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "none", background: "transparent", color: C.sec, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", padding: "4px 0" }}>
           <svg width="12" height="20" viewBox="0 0 12 20">
-            <path d="M10 2L3 10l7 8" stroke={C.blue} strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M10 2L3 10l7 8" stroke={C.sec} strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {owned ? "포트폴리오" : "목록"}
         </button>
@@ -118,7 +118,7 @@ export default function StockDetail({
 
       <div data-m="wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 34, fontWeight: 700, letterSpacing: "-0.026em" }}>{stock.name}</h1>
+          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>{stock.name}</h1>
           <p style={{ margin: "3px 0 0", fontSize: 15, color: C.sec }}>
             {stock.code} · {stock.market}{owned && acctSel !== "전체" ? ` · ${acctSel}` : ""}
           </p>
@@ -126,7 +126,7 @@ export default function StockDetail({
         {owned && holding ? (
           <div style={{ textAlign: "right" }}>
             <p style={{ margin: 0, fontSize: 12, color: C.sec }}>평가수익률</p>
-            <p style={{ ...NUM, margin: "2px 0 0", fontSize: 22, fontWeight: 700, color: holding.pl >= 0 ? C.red : C.blue }}>
+            <p style={{ ...NUM, margin: "2px 0 0", fontSize: 18, fontWeight: 700, color: holding.pl >= 0 ? C.red : C.blue }}>
               {holding.pl >= 0 ? "+" : ""}{holding.plPct.toFixed(2)}%
             </p>
             <p style={{ ...NUM, margin: 0, fontSize: 13, color: C.sec }}>{holding.pl >= 0 ? "+" : ""}{fmtW(holding.pl)}</p>
@@ -141,7 +141,7 @@ export default function StockDetail({
 
       <div data-m="wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "12px 0 18px" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-          <span data-m="price" style={{ ...NUM, fontSize: 44, fontWeight: 700, letterSpacing: "-0.03em" }}>
+          <span data-m="price" style={{ ...NUM, fontSize: 36, fontWeight: 700, letterSpacing: "-0.03em" }}>
             {fmtPrice(stock)}{stock.currency === "KRW" ? "원" : ""}
           </span>
           <span style={{ ...NUM, fontSize: 17, fontWeight: 600, color: dailyChangeColor(stock) }}>
@@ -151,7 +151,7 @@ export default function StockDetail({
         <Segment compact items={["관련뉴스", "종목정보"]} value={detailTab} onChange={setDetailTab} />
       </div>
 
-      <div style={{ background: C.card, borderRadius: 16, padding: 22, marginBottom: 26 }}>
+      <div data-card style={{ background: C.card, borderRadius: 16, padding: 22, marginBottom: 26 }}>
         <div style={{ marginBottom: 14 }}>
           <Segment compact items={PERIODS.map((p) => p.label)} value={PERIODS[periodIdx].label}
             onChange={(v) => setPeriodIdx(PERIODS.findIndex((p) => p.label === v))} />
@@ -173,13 +173,13 @@ export default function StockDetail({
 
       {detailTab === "관련뉴스" ? (
         <>
-          <h2 style={{ margin: "0 0 10px", fontSize: 22, fontWeight: 700 }}>관련 뉴스</h2>
+          <h2 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 700 }}>관련 뉴스</h2>
           <StockNewsGrid target={{ id: stock.id, name: stock.name }} fetchCount={20} />
         </>
       ) : (
         <>
-          <h2 style={{ margin: "0 0 10px", fontSize: 22, fontWeight: 700 }}>종목 정보{owned && acctSel !== "전체" ? ` · ${acctSel}` : ""}</h2>
-          <div style={{ background: C.card, borderRadius: 16, padding: "4px 22px", marginBottom: 26 }}>
+          <h2 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 700 }}>종목 정보{owned && acctSel !== "전체" ? ` · ${acctSel}` : ""}</h2>
+          <div data-card style={{ background: C.card, borderRadius: 16, padding: "4px 22px", marginBottom: 26 }}>
             {infoRows.map(([k, v, col], i) => (
               <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: i ? `0.5px solid ${C.sep}` : "none" }}>
                 <span style={{ fontSize: 15, color: C.sec }}>{k}</span>
@@ -190,8 +190,8 @@ export default function StockDetail({
 
           {owned && trades.length > 0 && (
             <>
-              <h2 style={{ margin: "0 0 10px", fontSize: 22, fontWeight: 700 }}>거래 내역</h2>
-              <div style={{ background: C.card, borderRadius: 16, overflow: "hidden" }}>
+              <h2 style={{ margin: "0 0 10px", fontSize: 18, fontWeight: 700 }}>거래 내역</h2>
+              <div data-card style={{ background: C.card, borderRadius: 16, overflow: "hidden" }}>
                 <div style={{ display: "grid", gridTemplateColumns: "110px 1fr 64px 70px 110px", gap: 8, padding: "10px 22px", background: C.fill }}>
                   {["날짜", "계좌", "구분", "수량", "단가"].map((h) => (
                     <span key={h} style={{ fontSize: 12, fontWeight: 600, color: C.sec, textAlign: h === "수량" || h === "단가" ? "right" : "left" }}>{h}</span>
