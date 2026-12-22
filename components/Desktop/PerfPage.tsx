@@ -106,10 +106,24 @@ export default function PerfPage({
     }
   };
 
+  // 누적 그래프는 큰 숫자 옆에, 막대 그래프는 제목 옆에 놓는다
+  const controls = (
+    <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+      <Dropdown items={["누적", "년", "월", "일"]} value={mode} onChange={(m) => setMode(m as PerfMode)} label={(m) => (m === "누적" ? "누적" : `${m}별 수익`)} />
+      {mode === "누적" && (
+        <Dropdown items={["일별", "월별", "분기별", "년도별"]} value={aggSel} onChange={(a) => setAggSel(a as AggUnit)} />
+      )}
+      {showRange && (
+        <Dropdown items={["1개월", "3개월", "6개월", "1년", "전체"]} value={range} onChange={(r) => setRange(r as RangeSel)} label={(r) => (r === "전체" ? "전체 기간" : r)} />
+      )}
+    </div>
+  );
+  const lineView = !isEmpty && !!linePts;
+
   return (
     <main data-m="pad" style={{ padding: "20px 28px 40px" }}>
       <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>성과 추이</h1>
-      {last ? (
+      {lineView ? null : last ? (
         <p style={{ margin: "3px 0 0", fontSize: 15, color: C.sec }}>
           {last.label} 기준 · 평가액 {fmtW(last.value)} · 누적수익{" "}
           <span style={{ color: last.profit >= 0 ? C.red : C.blue, fontWeight: 600 }}>
@@ -120,27 +134,19 @@ export default function PerfPage({
         <p style={{ margin: "3px 0 0", fontSize: 15, color: C.sec }}>스냅샷 데이터가 아직 없습니다.</p>
       )}
 
-      <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
+      {!lineView && <div data-m="wrap" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, whiteSpace: "nowrap" }}>
           {mode === "누적" ? `누적 추이 · ${aggSel}` : `${mode}별 수익금`}
         </h2>
-        <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-          <Dropdown items={["누적", "년", "월", "일"]} value={mode} onChange={(m) => setMode(m as PerfMode)} label={(m) => (m === "누적" ? "누적" : `${m}별 수익`)} />
-          {mode === "누적" && (
-            <Dropdown items={["일별", "월별", "분기별", "년도별"]} value={aggSel} onChange={(a) => setAggSel(a as AggUnit)} />
-          )}
-          {showRange && (
-            <Dropdown items={["1개월", "3개월", "6개월", "1년", "전체"]} value={range} onChange={(r) => setRange(r as RangeSel)} label={(r) => (r === "전체" ? "전체 기간" : r)} />
-          )}
-        </div>
-      </div>
-      <div style={{ paddingTop: 4, marginBottom: 26, minHeight: 280 }}>
+        {controls}
+      </div>}
+      <div style={{ paddingTop: lineView ? 12 : 4, marginBottom: 26, minHeight: 280 }}>
         {isEmpty ? (
           <div style={{ height: 280, display: "grid", placeItems: "center", color: C.sec, fontSize: 14 }}>
             성과 추이 데이터가 아직 없습니다.
           </div>
         ) : linePts ? (
-          <PerfLineChart key={chartKey} points={linePts} start={lineStart} fill />
+          <PerfLineChart key={chartKey} points={linePts} start={lineStart} fill controls={controls} />
         ) : bars ? (
           <ProfitBarChart key={chartKey} bars={bars} start={barStart} fill />
         ) : null}
